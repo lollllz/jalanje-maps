@@ -1,6 +1,9 @@
-# Jalanje Maps 🗺️🎲 (Android APK)
+# Jalanje Maps 🗺️🎲 (Android APK & iOS PWA)
 
 A Google Maps-inspired interactive map of **Kuala Lumpur** with **Malay voice turn-by-turn navigation** and the **Jalanje 4.5★+ unscripted adventure roulette**. Works **100% offline** with zero external dependencies.
+
+- **iOS / Web Live Demo (Installable PWA):** https://lollllz.github.io/jalanje-maps/ *(Open in Safari → Share → Add to Home Screen)*
+- **Android APK:** Download from [Releases](https://github.com/lollllz/jalanje-maps/releases)
 
 ## ✨ Features
 
