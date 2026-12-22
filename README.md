@@ -1,9 +1,9 @@
-# Jalanje Maps (v2.1 — Google Maps Platform + Apple Liquid Glass UI)
+# Jalanje Maps (v2.2 — Bespoke SVG Brand, GPS Prompt & Liquid Glass UI)
 
-A real **Google Maps-style** navigator with an **Apple Liquid Glass iOS UI**, **zero emojis (100% Apple SF-style inline SVGs)**, **Malay voice turn-by-turn navigation**, and the **Jalanje 4.5+ unscripted adventure roulette**.
+A real **Google Maps-style** navigator with an **Apple Liquid Glass iOS UI**, **detached floating navbar**, **original J-Route Compass Star pure-SVG logo**, **zero emojis**, **GPS permission prompt**, **Malay voice turn-by-turn navigation**, and the **Jalanje 4.5+ unscripted adventure roulette**.
 
 - **Live iOS / Web App (PWA):** https://lollllz.github.io/jalanje-maps/ *(Safari → Share → Add to Home Screen)*
-- **Android APK (`v2.1.0`):** Download from [Releases](https://github.com/lollllz/jalanje-maps/releases)
+- **Android APK (`v2.2.0`):** Download from [Releases](https://github.com/lollllz/jalanje-maps/releases)
 
 ## What's New in v2.1
 

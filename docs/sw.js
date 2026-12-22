@@ -1,7 +1,8 @@
-const CACHE_NAME = 'jalanje-maps-v3';
+const CACHE_NAME = 'jalanje-maps-v4';
 const SHELL = [
   './',
   './index.html',
+  './logo.svg',
   './tailwindcss.min.js',
   './vendor/maplibre-gl.js',
   './vendor/maplibre-gl.css',

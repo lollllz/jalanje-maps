@@ -10,6 +10,7 @@
   <meta name="theme-color" content="#0c7c59" />
   <link rel="manifest" href="./manifest.webmanifest" />
   <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png" />
+  <link rel="icon" type="image/svg+xml" href="./logo.svg" />
   <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
   <title>Jalanje Maps</title>
   <script src="./tailwindcss.min.js"></script>
@@ -68,34 +69,52 @@
     }
     .maplibregl-ctrl-attrib {
       font-size: 9px !important;
-      background: rgba(255,255,255,0.6) !important;
-      backdrop-filter: blur(8px);
-      padding: 1px 6px !important;
+      background: rgba(255,255,255,0.68) !important;
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      border: 0.5px solid rgba(0,0,0,0.08) !important;
+      padding: 0 4px !important;
       border-radius: 999px !important;
-      margin: 0 8px calc(env(safe-area-inset-bottom) + 78px) 0 !important;
+      margin: 0 10px calc(env(safe-area-inset-bottom) + 84px) 0 !important;
+    }
+    .maplibregl-ctrl-attrib.maplibregl-compact {
+      min-height: 24px !important;
+      padding: 0 !important;
+      width: 24px;
+    }
+    .maplibregl-ctrl-attrib.maplibregl-compact.maplibregl-compact-show {
+      width: auto;
+      padding: 1px 28px 1px 10px !important;
     }
     .maplibregl-ctrl-bottom-right { z-index: 5 !important; }
     .maplibregl-ctrl-bottom-left { z-index: 5 !important; }
 
+    /* Chip strip smooth right-edge fade */
+    .chip-fade {
+      -webkit-mask-image: linear-gradient(to right, black 0%, black 90%, transparent 100%);
+      mask-image: linear-gradient(to right, black 0%, black 90%, transparent 100%);
+      padding-right: 24px;
+    }
+
     /* Apple Liquid Glass */
     .glass {
       background: var(--glass-bg);
-      backdrop-filter: blur(26px) saturate(190%);
-      -webkit-backdrop-filter: blur(26px) saturate(190%);
+      backdrop-filter: blur(28px) saturate(200%);
+      -webkit-backdrop-filter: blur(28px) saturate(200%);
       border: 1px solid var(--glass-border);
-      box-shadow: var(--shadow-float), inset 0 0.5px 0 rgba(255,255,255,0.45);
+      box-shadow: var(--shadow-float), inset 0 1px 0 rgba(255,255,255,0.6);
     }
     .glass-strong {
       background: var(--glass-bg-strong);
-      backdrop-filter: blur(32px) saturate(200%);
-      -webkit-backdrop-filter: blur(32px) saturate(200%);
+      backdrop-filter: blur(34px) saturate(210%);
+      -webkit-backdrop-filter: blur(34px) saturate(210%);
       border: 1px solid var(--glass-border);
-      box-shadow: var(--shadow-sheet);
+      box-shadow: var(--shadow-sheet), inset 0 1px 0 rgba(255,255,255,0.5);
     }
     .jalanje-grad {
-      background: linear-gradient(135deg, var(--jalanje-a) 0%, var(--jalanje-b) 100%);
+      background: linear-gradient(135deg, #ff7a2f 0%, #ff4742 52%, #e11d48 100%);
       color: #ffffff;
-      box-shadow: 0 8px 24px rgba(255, 69, 58, 0.38);
+      box-shadow: 0 10px 26px rgba(225, 29, 72, 0.36), inset 0 1px 0 rgba(255,255,255,0.35);
     }
     .sep-b { border-bottom: 0.5px solid var(--separator); }
     .sep-t { border-top: 0.5px solid var(--separator); }
@@ -290,8 +309,19 @@
       backdrop-filter: blur(6px);
       -webkit-backdrop-filter: blur(6px);
     }
-    .tab-active { color: var(--apple-blue); }
-    .tab-inactive { color: var(--ink-muted); }
+    .tab-active {
+      color: var(--apple-blue);
+      background: rgba(0, 122, 255, 0.12);
+    }
+    .tab-inactive {
+      color: var(--ink-muted);
+      background: transparent;
+    }
+    @media (prefers-color-scheme: dark) {
+      .tab-active {
+        background: rgba(10, 132, 255, 0.22);
+      }
+    }
 
     @media (min-width: 720px) {
       .side-sheet {
@@ -320,8 +350,15 @@
   <header id="top-chrome" class="fixed top-safe left-3 right-3 sm:left-3.5 sm:right-auto z-20 flex flex-col gap-2 pointer-events-none">
     <div class="relative w-full sm:w-[376px] pointer-events-auto">
       <div class="glass rounded-full px-3.5 py-2 flex items-center gap-2.5">
-        <button id="btn-logo" class="w-8 h-8 rounded-full jalanje-grad flex items-center justify-center shrink-0" title="Jalanje Maps">
-          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5a2.5 2.5 0 010-5 2.5 2.5 0 010 5z"/></svg>
+        <button id="btn-logo" class="w-8 h-8 rounded-full overflow-hidden shrink-0 shadow-sm active:scale-95 transition" title="Jalanje Maps">
+          <svg class="w-8 h-8" viewBox="0 0 64 64" aria-hidden="true">
+            <defs><linearGradient id="jlogobg" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#ff7a2f"/><stop offset="52%" stop-color="#ff4742"/><stop offset="100%" stop-color="#e11d48"/></linearGradient></defs>
+            <rect width="64" height="64" rx="32" fill="url(#jlogobg)"/>
+            <path d="M20 38 C20 46 27 50 33 50 C40 50 44 45 44 37 L44 28" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+            <circle cx="20" cy="36.5" r="3" fill="#fff"/>
+            <path d="M44 12 L46.4 18.6 L53 21 L46.4 23.4 L44 30 L41.6 23.4 L35 21 L41.6 18.6 Z" fill="#fff"/>
+            <circle cx="44" cy="21" r="1.4" fill="#ff7a2f"/>
+          </svg>
         </button>
         <input
           id="search-input"
@@ -329,12 +366,12 @@
           autocomplete="off"
           enterkeyhint="search"
           placeholder="Cari di Jalanje Maps..."
-          class="flex-1 min-w-0 bg-transparent text-[15px] font-medium placeholder:text-[var(--ink-muted)] focus:outline-none select-text"
+          class="flex-1 min-w-0 bg-transparent text-[15px] font-medium tracking-[-0.01em] placeholder:text-[var(--ink-muted)] focus:outline-none select-text"
         />
         <button id="btn-search-clear" class="hidden w-7 h-7 rounded-full bg-[var(--separator)] items-center justify-center shrink-0" aria-label="Kosongkan">
           <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><path d="M18 6L6 18M6 6l12 12"/></svg>
         </button>
-        <button id="btn-settings-open" class="w-8 h-8 rounded-full bg-[var(--surface)]/85 flex items-center justify-center shrink-0 relative" title="Tetapan Google Maps & Suara">
+        <button id="btn-settings-open" class="w-8 h-8 rounded-full bg-[var(--surface)]/85 flex items-center justify-center shrink-0 relative active:scale-95 transition" title="Tetapan Google Maps & Suara">
           <svg class="w-4 h-4 text-[var(--ink)]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg>
           <span id="engine-status-dot" class="absolute top-0.5 right-0.5 w-2 h-2 rounded-full bg-[#007aff] ring-2 ring-white"></span>
         </button>
@@ -345,32 +382,32 @@
     </div>
 
     <!-- Scrollable Category Chips -->
-    <div id="chip-strip" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pointer-events-auto max-w-full sm:max-w-[calc(100vw-40px)] pb-0.5"></div>
+    <div id="chip-strip" class="chip-fade flex items-center gap-1.5 overflow-x-auto no-scrollbar pointer-events-auto max-w-full sm:max-w-[calc(100vw-40px)] pb-0.5"></div>
   </header>
 
   <!-- RIGHT FLOATING APPLE MAP CONTROLS -->
-  <div id="map-controls" class="fixed right-3 z-10 flex flex-col items-end gap-2.5" style="top: calc(114px + env(safe-area-inset-top));">
+  <div id="map-controls" class="fixed right-3 z-10 flex flex-col items-end gap-2" style="top: calc(126px + env(safe-area-inset-top));">
     <div class="glass rounded-2xl overflow-hidden flex flex-col">
-      <button id="btn-layers" class="w-11 h-11 flex items-center justify-center sep-b active:scale-95 transition" title="Lapisan Peta">
-        <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>
+      <button id="btn-layers" class="w-10 h-10 flex items-center justify-center sep-b active:scale-95 transition" title="Lapisan Peta">
+        <svg class="w-[18px] h-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>
       </button>
-      <button id="btn-3d" class="w-11 h-10 flex items-center justify-center text-[11px] font-bold tracking-tight active:scale-95 transition" title="Tukar 2D / 3D">
+      <button id="btn-3d" class="w-10 h-9 flex items-center justify-center text-[11px] font-bold tracking-tight active:scale-95 transition" title="Tukar 2D / 3D">
         <span id="label-3d">3D</span>
       </button>
     </div>
 
     <div class="glass rounded-2xl overflow-hidden flex flex-col">
-      <button id="btn-gps" class="w-11 h-11 flex items-center justify-center text-[var(--apple-blue)] active:scale-95 transition" title="Lokasi Saya (GPS)">
-        <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 3L3 10.5l7.5 3L13.5 21 21 3z"/></svg>
+      <button id="btn-gps" class="w-10 h-10 flex items-center justify-center text-[var(--apple-blue)] active:scale-95 transition" title="Lokasi Saya (GPS)">
+        <svg class="w-[18px] h-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 3L3 10.5l7.5 3L13.5 21 21 3z"/></svg>
       </button>
-      <button id="btn-compass" class="hidden w-11 h-10 sep-t flex items-center justify-center active:scale-95 transition" title="Tetap Semula Utara">
-        <svg id="compass-arrow" class="w-5 h-5 text-red-500" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l3.5 10h-7L12 2z"/><path d="M12 22l-3.5-10h7L12 22z" opacity="0.35"/></svg>
+      <button id="btn-compass" class="hidden w-10 h-9 sep-t flex items-center justify-center active:scale-95 transition" title="Tetap Semula Utara">
+        <svg id="compass-arrow" class="w-[18px] h-[18px] text-red-500" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l3.5 10h-7L12 2z"/><path d="M12 22l-3.5-10h7L12 22z" opacity="0.35"/></svg>
       </button>
     </div>
   </div>
 
   <!-- LAYERS PICKER POPOVER (Apple Maps Style Visual Cards + Live Traffic) -->
-  <div id="layers-sheet" class="hidden fixed right-16 z-30 glass-strong rounded-3xl p-3 w-[252px] anim-fade" style="top: calc(114px + env(safe-area-inset-top));">
+  <div id="layers-sheet" class="hidden fixed right-16 z-30 glass-strong rounded-3xl p-3 w-[252px] anim-fade" style="top: calc(126px + env(safe-area-inset-top));">
     <div class="flex items-center justify-between px-1 pb-2">
       <span class="text-xs font-bold uppercase tracking-wider text-[var(--ink-muted)]">Gaya Peta</span>
       <button id="btn-layers-close" class="w-6 h-6 rounded-full bg-[var(--separator)] flex items-center justify-center">
@@ -416,24 +453,35 @@
     </div>
   </div>
 
-  <!-- BOTTOM FLOATING APPLE GLASS TAB DOCK -->
-  <nav id="tab-dock" class="fixed bottom-safe left-3 right-3 sm:left-1/2 sm:-translate-x-1/2 sm:w-[400px] z-20 glass rounded-full px-2 py-1.5 grid grid-cols-4 items-center gap-1">
-    <button data-tab="explore" class="tab-btn tab-active py-1.5 rounded-full flex flex-col items-center justify-center gap-0.5 text-[10px] font-semibold transition">
-      <svg class="w-5 h-5" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm2.19 12.19L6 18l3.81-8.19L18 6l-3.81 8.19z"/></svg>
-      <span>Teroka</span>
-    </button>
-    <button id="btn-tab-jalanje" class="py-1.5 px-2 rounded-full jalanje-grad flex flex-col items-center justify-center gap-0.5 text-[10px] font-bold active:scale-95 transition">
-      <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="3" width="18" height="18" rx="4.5"/><circle cx="8.5" cy="8.5" r="1.2" fill="currentColor"/><circle cx="15.5" cy="8.5" r="1.2" fill="currentColor"/><circle cx="12" cy="12" r="1.2" fill="currentColor"/><circle cx="8.5" cy="15.5" r="1.2" fill="currentColor"/><circle cx="15.5" cy="15.5" r="1.2" fill="currentColor"/></svg>
-      <span>Jalanje</span>
-    </button>
-    <button data-tab="directions" class="tab-btn tab-inactive py-1.5 rounded-full flex flex-col items-center justify-center gap-0.5 text-[10px] font-semibold transition">
-      <svg class="w-5 h-5" viewBox="0 0 24 24" fill="currentColor"><path d="M21.71 11.29l-9-9a1 1 0 00-1.42 0l-9 9a1 1 0 000 1.42l9 9a1 1 0 001.42 0l9-9a1 1 0 000-1.42zM14 14.5V12h-4v3H8v-4a1 1 0 011-1h5V7.5l3.5 3.5-3.5 3.5z"/></svg>
-      <span>Arah</span>
-    </button>
-    <button data-tab="saved" class="tab-btn tab-inactive py-1.5 rounded-full flex flex-col items-center justify-center gap-0.5 text-[10px] font-semibold transition relative">
-      <svg class="w-5 h-5" viewBox="0 0 24 24" fill="currentColor"><path d="M17 3H7c-1.1 0-2 .9-2 2v16l7-3 7 3V5c0-1.1-.9-2-2-2z"/></svg>
-      <span>Simpan</span>
-      <span id="saved-badge" class="absolute top-0.5 right-4 min-w-[16px] h-4 px-1 rounded-full bg-[#ff3b30] text-white text-[9px] font-bold flex items-center justify-center hidden">0</span>
+  <!-- DETACHED FLOATING LIQUID GLASS NAVBAR (Zero Grid!) -->
+  <nav id="tab-dock" class="fixed bottom-safe left-1/2 -translate-x-1/2 z-20 flex items-center gap-2.5 max-w-[calc(100vw-20px)]">
+    <!-- Left floating glass capsule -->
+    <div class="glass rounded-full p-1.5 flex items-center gap-1">
+      <button data-tab="explore" class="tab-btn tab-active h-[44px] min-w-[66px] px-3 rounded-full flex flex-col items-center justify-center gap-0.5 text-[10px] font-semibold active:scale-95 transition">
+        <svg class="w-[18px] h-[18px]" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm2.19 12.19L6 18l3.81-8.19L18 6l-3.81 8.19z"/></svg>
+        <span>Teroka</span>
+      </button>
+      <button data-tab="directions" class="tab-btn tab-inactive h-[44px] min-w-[66px] px-3 rounded-full flex flex-col items-center justify-center gap-0.5 text-[10px] font-semibold active:scale-95 transition">
+        <svg class="w-[18px] h-[18px]" viewBox="0 0 24 24" fill="currentColor"><path d="M21.71 11.29l-9-9a1 1 0 00-1.42 0l-9 9a1 1 0 000 1.42l9 9a1 1 0 001.42 0l9-9a1 1 0 000-1.42zM14 14.5V12h-4v3H8v-4a1 1 0 011-1h5V7.5l3.5 3.5-3.5 3.5z"/></svg>
+        <span>Arah</span>
+      </button>
+      <button data-tab="saved" class="tab-btn tab-inactive h-[44px] min-w-[66px] px-3 rounded-full flex flex-col items-center justify-center gap-0.5 text-[10px] font-semibold active:scale-95 transition relative">
+        <svg class="w-[18px] h-[18px]" viewBox="0 0 24 24" fill="currentColor"><path d="M17 3H7c-1.1 0-2 .9-2 2v16l7-3 7 3V5c0-1.1-.9-2-2-2z"/></svg>
+        <span>Simpan</span>
+        <span id="saved-badge" class="absolute top-0.5 right-2.5 min-w-[15px] h-[15px] px-1 rounded-full bg-[#ff3b30] text-white text-[9px] font-bold flex items-center justify-center hidden">0</span>
+      </button>
+    </div>
+
+    <!-- Separate detached floating Jalanje action button -->
+    <button id="btn-tab-jalanje" class="h-[56px] pl-2.5 pr-4 rounded-full jalanje-grad flex items-center gap-2 shrink-0 active:scale-95 transition" title="Jalanje 4.5+ Roulette">
+      <div class="w-9 h-9 rounded-full bg-white/18 flex items-center justify-center">
+        <svg class="w-5 h-5" viewBox="0 0 64 64" aria-hidden="true">
+          <path d="M20 39 C20 46 27 50 33 50 C40 50 44 45 44 37 L44 28" fill="none" stroke="#fff" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/>
+          <circle cx="20" cy="36.5" r="3.2" fill="#fff"/>
+          <path d="M44 10 L46.8 17.2 L54 20 L46.8 22.8 L44 30 L41.2 22.8 L34 20 L41.2 17.2 Z" fill="#fff"/>
+        </svg>
+      </div>
+      <span class="text-[13.5px] font-bold tracking-tight">Jalanje</span>
     </button>
   </nav>
 
@@ -858,9 +906,37 @@
     <div id="streetview-pano" class="w-full h-full"></div>
   </div>
 
+  <!-- GPS PERMISSION PROMPT MODAL -->
+  <div id="gps-modal" class="hidden fixed inset-0 z-[52] modal-dim flex items-center justify-center p-5 anim-fade">
+    <div class="w-full max-w-[332px] glass-strong rounded-[32px] p-6 text-center space-y-4 anim-sheet">
+      <div class="relative w-20 h-20 mx-auto flex items-center justify-center">
+        <div class="gps-dot-pulse" style="background:rgba(0,122,255,0.28)"></div>
+        <div class="w-16 h-16 rounded-[20px] bg-gradient-to-br from-[#007aff] to-[#0051d5] text-white flex items-center justify-center shadow-lg relative z-10">
+          <svg class="w-8 h-8" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 3L3 10.5l7.5 3L13.5 21 21 3z"/>
+          </svg>
+        </div>
+      </div>
+      <div class="space-y-1.5">
+        <h3 class="text-[19px] font-bold tracking-tight">Aktifkan Lokasi GPS</h3>
+        <p class="text-[12.5px] leading-relaxed text-[var(--ink-muted)]">
+          Benarkan Jalanje Maps mengakses lokasi anda untuk titik biru langsung, carian tempat berdekatan, dan navigasi suara belokan tepat.
+        </p>
+      </div>
+      <div class="space-y-2 pt-1">
+        <button id="btn-gps-allow" class="w-full py-3 rounded-2xl bg-[#007aff] text-white text-[14px] font-bold shadow-md active:scale-95 transition">
+          Benarkan Lokasi
+        </button>
+        <button id="btn-gps-later" class="w-full py-2.5 rounded-2xl bg-[var(--surface)] sep-all text-[13px] font-semibold text-[var(--ink-muted)] active:scale-95 transition">
+          Nanti Dulu
+        </button>
+      </div>
+    </div>
+  </div>
+
   <!-- iOS INSTALL BANNER -->
-  <div id="ios-hint" class="hidden fixed left-3 right-3 sm:left-auto sm:right-4 sm:w-[320px] z-30 glass-strong rounded-2xl p-3 flex items-center gap-2.5 anim-sheet" style="bottom: calc(82px + env(safe-area-inset-bottom));">
-    <img src="./apple-touch-icon.png" alt="Jalanje" class="w-10 h-10 rounded-xl shrink-0 shadow" />
+  <div id="ios-hint" class="hidden fixed left-3 right-3 sm:left-auto sm:right-4 sm:w-[320px] z-30 glass-strong rounded-2xl p-3 flex items-center gap-2.5 anim-sheet" style="bottom: calc(88px + env(safe-area-inset-bottom));">
+    <img src="./logo.svg" alt="Jalanje" class="w-10 h-10 rounded-xl shrink-0 shadow" />
     <div class="min-w-0 flex-1 text-[11px] leading-snug">
       <div class="font-bold text-xs">Pasang sebagai App iPhone</div>
       <div class="text-[var(--ink-muted)]">Ketik <strong>Share</strong> lalu <strong>Add to Home Screen</strong></div>
@@ -1096,6 +1172,12 @@
         maxPitch: 70
       });
       map.addControl(new maplibregl.AttributionControl({ compact: true }), 'bottom-right');
+      const collapseAttrib = () => {
+        const attr = document.querySelector('.maplibregl-ctrl-attrib.maplibregl-compact');
+        if (attr) attr.classList.remove('maplibregl-compact-show');
+      };
+      requestAnimationFrame(collapseAttrib);
+      map.on('load', collapseAttrib);
 
       let gpsMarker = null;
       let gmap = null;
@@ -2009,7 +2091,7 @@
         document.getElementById('nav-bottom-hud').classList.add('hidden');
         document.getElementById('top-chrome').classList.remove('hidden');
         document.getElementById('tab-dock').classList.remove('hidden');
-        document.getElementById('map-controls').style.top = 'calc(114px + env(safe-area-inset-top))';
+        document.getElementById('map-controls').style.top = 'calc(126px + env(safe-area-inset-top))';
         fitActiveRoute();
       }
 
@@ -2769,7 +2851,7 @@
 
       // Android hardware back handler
       window.handleAndroidBack = () => {
-        for (const id of ['streetview-modal', 'jalanje-modal', 'settings-modal', 'layers-sheet']) {
+        for (const id of ['gps-modal', 'streetview-modal', 'jalanje-modal', 'settings-modal', 'layers-sheet']) {
           const el = document.getElementById(id);
           if (el && !el.classList.contains('hidden')) { el.classList.add('hidden'); return 'handled'; }
         }
@@ -2781,6 +2863,42 @@
         return 'exit';
       };
 
+      // GPS Permission Prompt on Launch
+      function initGpsPrompt() {
+        const modal = document.getElementById('gps-modal');
+        const btnAllow = document.getElementById('btn-gps-allow');
+        const btnLater = document.getElementById('btn-gps-later');
+        if (!modal || !btnAllow || !btnLater) return;
+
+        btnAllow.onclick = () => {
+          localStorage.setItem('jalanje_gps_prompted', '1');
+          modal.classList.add('hidden');
+          locateUser(true);
+        };
+        btnLater.onclick = () => {
+          localStorage.setItem('jalanje_gps_prompted', '1');
+          modal.classList.add('hidden');
+        };
+
+        const maybeShow = () => {
+          if (localStorage.getItem('jalanje_gps_prompted') !== '1') {
+            setTimeout(() => modal.classList.remove('hidden'), 650);
+          }
+        };
+
+        if (navigator.permissions && navigator.permissions.query) {
+          navigator.permissions.query({ name: 'geolocation' }).then((status) => {
+            if (status.state === 'granted') {
+              locateUser(false);
+            } else if (status.state === 'prompt') {
+              maybeShow();
+            }
+          }).catch(maybeShow);
+        } else {
+          maybeShow();
+        }
+      }
+
       // iOS audio unlock & Home Screen install hint
       const unlockAudio = () => {
         ensureAudio();
@@ -2791,11 +2909,11 @@
       (() => {
         const isIos = /iphone|ipad|ipod/i.test(navigator.userAgent);
         const isStandalone = window.navigator.standalone === true || window.matchMedia('(display-mode: standalone)').matches;
-        if (isIos && !isStandalone && localStorage.getItem('jalanje_ios_hint_v3') !== '1') {
-          setTimeout(() => document.getElementById('ios-hint').classList.remove('hidden'), 1800);
+        if (isIos && !isStandalone && localStorage.getItem('jalanje_ios_hint_v4') !== '1') {
+          setTimeout(() => document.getElementById('ios-hint').classList.remove('hidden'), 2400);
         }
         document.getElementById('btn-ios-dismiss').onclick = () => {
-          document.getElementById('ios-hint').classList.add('hidden'); localStorage.setItem('jalanje_ios_hint_v3', '1');
+          document.getElementById('ios-hint').classList.add('hidden'); localStorage.setItem('jalanje_ios_hint_v4', '1');
         };
       })();
 
@@ -2810,6 +2928,7 @@
       syncSavedBadge();
       syncEngineUI();
       if (state.gmapsKey) loadGoogleMaps(state.gmapsKey);
+      initGpsPrompt();
     })();
   </script>
 </body>
