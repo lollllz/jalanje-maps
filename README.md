@@ -1,9 +1,9 @@
-# Jalanje Maps (v2.3 — High-Accuracy GPS, Adaptive Dark/Light UI & Bespoke SVG Brand)
+# Jalanje Maps (v2.4 — All Malaysia 3D Buildings, Native Android GPS & Apple Glass UI)
 
-A real **Google Maps-style** navigator with an **Apple Liquid Glass iOS UI**, **detached floating navbar**, **original J-Route Compass Star pure-SVG logo**, **zero emojis**, **high-accuracy multi-sample GPS with meter-accurate accuracy ring**, **adaptive map/UI dark & light theme sync**, **Malay voice turn-by-turn navigation**, and the **Jalanje 4.5+ unscripted adventure roulette**.
+A real **Google Maps-style** navigator covering **all of Malaysia** (real 3D buildings & POIs across KL, Penang, Johor Bahru, Ipoh, Melaka, Sabah, Sarawak, Kuantan, Cameron Highlands, Langkawi, and Terengganu) with an **Apple Liquid Glass iOS UI**, **detached floating navbar**, **original J-Route Compass Star pure-SVG logo**, **zero emojis**, **native Android satellite GPS bridge**, **live `±m` accuracy ring**, **Malay voice turn-by-turn navigation**, and the **Jalanje 4.5+ unscripted adventure roulette**.
 
 - **Live iOS / Web App (PWA):** https://lollllz.github.io/jalanje-maps/ *(Safari → Share → Add to Home Screen)*
-- **Android APK (`v2.3.0`):** Download from [Releases](https://github.com/lollllz/jalanje-maps/releases)
+- **Android APK (`v2.4.0`):** Download from [Releases](https://github.com/lollllz/jalanje-maps/releases)
 
 ## What's New in v2.1
 

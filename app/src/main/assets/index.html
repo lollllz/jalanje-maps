@@ -423,6 +423,11 @@
         <svg id="compass-arrow" class="w-[18px] h-[18px] text-red-500" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l3.5 10h-7L12 2z"/><path d="M12 22l-3.5-10h7L12 22z" opacity="0.35"/></svg>
       </button>
     </div>
+
+    <div id="gps-acc-pill" class="hidden glass rounded-full px-2 py-0.5 text-[10px] font-mono font-bold flex items-center gap-1 pointer-events-none">
+      <span id="gps-acc-dot" class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+      <span id="gps-acc-text">±10m</span>
+    </div>
   </div>
 
   <!-- LAYERS PICKER POPOVER (Apple Maps Style Visual Cards + Live Traffic) -->
@@ -748,7 +753,7 @@
             <span class="px-2 py-0.5 rounded-full bg-white/25 text-[11px] font-bold inline-flex items-center gap-1">
               <span>4.5+</span>
               <svg class="w-3 h-3" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>
-              <span id="j-source-tag">KL</span>
+              <span id="j-source-tag">MY</span>
             </span>
           </div>
           <p class="text-xs text-white/90 mt-0.5">Pilih kategori & biar kami pilih 1 spot terbaik setiap kategori dengan laluan jalan sebenar.</p>
@@ -1071,12 +1076,62 @@
         { id: 'rumah_tangsi', name: 'Rumah Tangsi', category: 'hidden', rating: 4.6, reviews: 1210, price: 'Percuma', hours: '09:00 – 18:00', area: 'Jalan Tangsi', address: '10, Jalan Tangsi, Tasik Perdana, 50480 KL', lat: 3.149606, lng: 101.692254, vibe: 'Mansion kuning 1903', tags: ['Warisan', 'Foto'], desc: 'Rumah agam bersejarah yang sering jadi lokasi pameran seni & pasar kreatif.' },
         { id: 'merdeka_118', name: 'Merdeka 118 Viewpoint', category: 'hidden', rating: 4.8, reviews: 4200, price: 'Percuma', hours: '24 Jam', area: 'Bulatan Merdeka', address: 'Bulatan Merdeka, 50000 Kuala Lumpur', lat: 3.140553, lng: 101.696061, vibe: 'Menara ke-2 tertinggi dunia', tags: ['Skyline', 'Foto'], desc: 'Sudut jalan ikonik tepat di kaki menara Merdeka 118.' },
         { id: 'pasar_karat', name: 'Central Market & Kasturi Walk', category: 'hidden', rating: 4.5, reviews: 18500, price: 'Percuma', hours: '10:00 – 21:30', area: 'Pasar Seni', address: 'Jalan Hang Kasturi, 50050 Kuala Lumpur', lat: 3.145151, lng: 101.695398, vibe: 'Kraf & barang vintaj', tags: ['Kraf', 'Vintaj'], desc: 'Pasar budaya bersejarah penuh seni lokal, kraf tangan dan makanan jalanan.' },
+
+        // Seluruh Malaysia (Penang, Johor, Ipoh, Melaka, Sabah, Sarawak, Pahang, Kedah, Terengganu, Putrajaya)
+        { id: 'putra_mosque', name: 'Masjid Putra Putrajaya', category: 'culture', rating: 4.7, reviews: 29400, price: '', hours: 'Masa operasi berbeza', area: 'Putrajaya', address: 'Masjid Putra, Persiaran Perdana, Presint 1, Putrajaya', lat: 2.936078, lng: 101.688683, vibe: 'Putrajaya', tags: ['Putrajaya', 'Malaysia'], desc: 'Lokasi pilihan 4.5+ di Putrajaya.' },
+        { id: 'ioi_city_mall', name: 'IOI City Mall Putrajaya', category: 'entertainment', rating: 4.6, reviews: 54200, price: '', hours: 'Masa operasi berbeza', area: 'Putrajaya', address: 'Le Méridien Putrajaya, IOI City Mall Underground Car Park, IOI Resort City, Sepang', lat: 2.969154, lng: 101.712474, vibe: 'Putrajaya', tags: ['Putrajaya', 'Malaysia'], desc: 'Lokasi pilihan 4.5+ di Putrajaya.' },
+        { id: 'shah_alam_mosque', name: 'Masjid Sultan Salahuddin Abdul Aziz Shah', category: 'culture', rating: 4.8, reviews: 19800, price: '', hours: 'Masa operasi berbeza', area: 'Shah Alam', address: 'Masjid Sultan Salahuddin Abdul Aziz Shah, Persiaran Masjid, Seksyen 10, Shah Alam', lat: 3.078743, lng: 101.521115, vibe: 'Shah Alam', tags: ['Shah Alam', 'Malaysia'], desc: 'Lokasi pilihan 4.5+ di Shah Alam.' },
+        { id: 'escape_penang', name: 'ESCAPE Penang', category: 'entertainment', rating: 4.7, reviews: 13400, price: '', hours: 'Masa operasi berbeza', area: 'Teluk Bahang, Penang', address: 'ESCAPE, 828, Jalan Teluk Bahang, Teluk Bahang', lat: 5.448652, lng: 100.216632, vibe: 'Teluk Bahang, Penang', tags: ['Teluk Bahang', 'Malaysia'], desc: 'Lokasi pilihan 4.5+ di Teluk Bahang, Penang.' },
+        { id: 'the_top_komtar', name: 'The TOP Penang Komtar', category: 'entertainment', rating: 4.5, reviews: 11800, price: '', hours: 'Masa operasi berbeza', area: 'George Town, Penang', address: 'Parking @ The Top, Lebuh Tek Soon, KOMTAR, Central George Town', lat: 5.415232, lng: 100.329932, vibe: 'George Town, Penang', tags: ['George Town', 'Malaysia'], desc: 'Lokasi pilihan 4.5+ di George Town, Penang.' },
+        { id: 'penang_hill', name: 'Penang Hill', category: 'nature', rating: 4.6, reviews: 48900, price: '', hours: 'Masa operasi berbeza', area: 'Air Itam, Penang', address: 'Bukit Bendera, Timur Laut, George Town, Pulau Pinang', lat: 5.424653, lng: 100.268887, vibe: 'Air Itam, Penang', tags: ['Air Itam', 'Malaysia'], desc: 'Lokasi pilihan 4.5+ di Air Itam, Penang.' },
+        { id: 'kek_lok_si', name: 'Kek Lok Si Temple', category: 'culture', rating: 4.6, reviews: 26500, price: '', hours: 'Masa operasi berbeza', area: 'Air Itam, Penang', address: 'Kek Lok Si Temple, Jalan Balik Pulau, Bukit Paya Terubong, Ayer Itam', lat: 5.399721, lng: 100.273889, vibe: 'Air Itam, Penang', tags: ['Air Itam', 'Malaysia'], desc: 'Lokasi pilihan 4.5+ di Air Itam, Penang.' },
+        { id: 'gurney_drive', name: 'Gurney Drive Hawker Centre', category: 'food', rating: 4.5, reviews: 19200, price: '', hours: 'Masa operasi berbeza', area: 'George Town, Penang', address: 'Persiaran Gurney, George Town, Penang', lat: 5.439604, lng: 100.309575, vibe: 'George Town, Penang', tags: ['George Town', 'Malaysia'], desc: 'Lokasi pilihan 4.5+ di George Town, Penang.' },
+        { id: 'armenian_street', name: 'Armenian Street George Town', category: 'hidden', rating: 4.5, reviews: 15600, price: '', hours: 'Masa operasi berbeza', area: 'George Town, Penang', address: 'Lebuh Armenian, Little India, Central George Town, Timur Laut', lat: 5.415775, lng: 100.33643, vibe: 'George Town, Penang', tags: ['George Town', 'Malaysia'], desc: 'Lokasi pilihan 4.5+ di George Town, Penang.' },
+        { id: 'china_house_pg', name: 'ChinaHouse Penang', category: 'nightlife', rating: 4.5, reviews: 7400, price: '', hours: 'Masa operasi berbeza', area: 'George Town, Penang', address: 'Lebuh Pantai, Georgetown, Timur Laut, 10100', lat: 5.41476, lng: 100.33877, vibe: 'George Town, Penang', tags: ['George Town', 'Malaysia'], desc: 'Lokasi pilihan 4.5+ di George Town, Penang.' },
+        { id: 'penang_chendul', name: 'Penang Road Teochew Chendul', category: 'food', rating: 4.5, reviews: 16800, price: '', hours: 'Masa operasi berbeza', area: 'George Town, Penang', address: 'Jalan Penang, George Town, Penang', lat: 5.417351, lng: 100.33064, vibe: 'George Town, Penang', tags: ['George Town', 'Malaysia'], desc: 'Lokasi pilihan 4.5+ di George Town, Penang.' },
+        { id: 'legoland_my', name: 'Legoland Malaysia', category: 'entertainment', rating: 4.5, reviews: 36200, price: '', hours: 'Masa operasi berbeza', area: 'Iskandar Puteri, Johor', address: 'Legoland Malaysia, 7, Jalan Legoland, Medini', lat: 1.427768, lng: 103.629475, vibe: 'Iskandar Puteri, Johor', tags: ['Iskandar Puteri', 'Malaysia'], desc: 'Lokasi pilihan 4.5+ di Iskandar Puteri, Johor.' },
+        { id: 'hiap_joo_jb', name: 'Hiap Joo Bakery', category: 'food', rating: 4.6, reviews: 9800, price: '', hours: 'Masa operasi berbeza', area: 'Johor Bahru', address: 'Hiap Joo Bakery, 13, Jalan Tan Hiok Nee, Tan Hiok Nee Heritage Walk', lat: 1.456669, lng: 103.764355, vibe: 'Johor Bahru', tags: ['Johor Bahru', 'Malaysia'], desc: 'Lokasi pilihan 4.5+ di Johor Bahru.' },
+        { id: 'desaru_coast', name: 'Desaru Coast Adventure Waterpark', category: 'nature', rating: 4.5, reviews: 12900, price: '', hours: 'Masa operasi berbeza', area: 'Desaru, Johor', address: 'Desaru Coast Adventure Waterpark, Lingkaran Samudera, Desaru, Bandar Penawar', lat: 1.538993, lng: 104.263276, vibe: 'Desaru, Johor', tags: ['Desaru', 'Malaysia'], desc: 'Lokasi pilihan 4.5+ di Desaru, Johor.' },
+        { id: 'puteri_harbour', name: 'Puteri Harbour', category: 'nightlife', rating: 4.5, reviews: 8300, price: '', hours: 'Masa operasi berbeza', area: 'Iskandar Puteri, Johor', address: 'Puteri Harbour, Iskandar Puteri, Johor Bahru, Johor', lat: 1.424003, lng: 103.662387, vibe: 'Iskandar Puteri, Johor', tags: ['Iskandar Puteri', 'Malaysia'], desc: 'Lokasi pilihan 4.5+ di Iskandar Puteri, Johor.' },
+        { id: 'arulmigu_jb', name: 'Arulmigu Sri Rajakaliamman Glass Temple', category: 'culture', rating: 4.5, reviews: 4200, price: '', hours: 'Masa operasi berbeza', area: 'Johor Bahru', address: 'Arulmigu Sri Rajakaliamman Glass Temple, Jalan Mohd Taib, Kampung Wadi Hana, Johor Bahru', lat: 1.468551, lng: 103.759701, vibe: 'Johor Bahru', tags: ['Johor Bahru', 'Malaysia'], desc: 'Lokasi pilihan 4.5+ di Johor Bahru.' },
+        { id: 'concubine_ipoh', name: 'Concubine Lane Ipoh', category: 'hidden', rating: 4.5, reviews: 22400, price: '', hours: 'Masa operasi berbeza', area: 'Ipoh, Perak', address: 'Lorong Panglima, Pekan Lama Ipoh, Kampung Kuchai, Buntong', lat: 4.595872, lng: 101.079567, vibe: 'Ipoh, Perak', tags: ['Ipoh', 'Malaysia'], desc: 'Lokasi pilihan 4.5+ di Ipoh, Perak.' },
+        { id: 'lost_world_tambun', name: 'Lost World of Tambun', category: 'entertainment', rating: 4.5, reviews: 31700, price: '', hours: 'Masa operasi berbeza', area: 'Ipoh, Perak', address: 'Lost World of Tambun, 1, Persiaran Lagun Sunway, Sunway City Ipoh', lat: 4.624939, lng: 101.157229, vibe: 'Ipoh, Perak', tags: ['Ipoh', 'Malaysia'], desc: 'Lokasi pilihan 4.5+ di Ipoh, Perak.' },
+        { id: 'tasik_cermin', name: 'Tasik Cermin Ipoh', category: 'nature', rating: 4.6, reviews: 11200, price: '', hours: 'Masa operasi berbeza', area: 'Ipoh, Perak', address: 'Tasik Cermin, Gunung Rapat, Majlis Bandaraya Ipoh, Kinta', lat: 4.55895, lng: 101.120443, vibe: 'Ipoh, Perak', tags: ['Ipoh', 'Malaysia'], desc: 'Lokasi pilihan 4.5+ di Ipoh, Perak.' },
+        { id: 'plan_b_ipoh', name: 'Plan B Ipoh', category: 'food', rating: 4.5, reviews: 6800, price: '', hours: 'Masa operasi berbeza', area: 'Ipoh, Perak', address: 'Plan B, Jalan Panglima, Pekan Lama Ipoh, Kampung Kuchai', lat: 4.596638, lng: 101.077777, vibe: 'Ipoh, Perak', tags: ['Ipoh', 'Malaysia'], desc: 'Lokasi pilihan 4.5+ di Ipoh, Perak.' },
+        { id: 'kellies_castle', name: 'Kellie s Castle', category: 'culture', rating: 4.5, reviews: 12400, price: '', hours: 'Masa operasi berbeza', area: 'Batu Gajah, Perak', address: 'Kellie s Castle, A8, Kinta, Perak', lat: 4.474506, lng: 101.087783, vibe: 'Batu Gajah, Perak', tags: ['Batu Gajah', 'Malaysia'], desc: 'Lokasi pilihan 4.5+ di Batu Gajah, Perak.' },
+        { id: 'jonker_street', name: 'Jonker Street Night Market', category: 'food', rating: 4.6, reviews: 44200, price: '', hours: 'Masa operasi berbeza', area: 'Melaka', address: 'Night market jonkerwalk Kooya Handicraft, Jalan Hang Jebat, Kampung Jawa, Bandaraya Melaka', lat: 2.196709, lng: 102.24654, vibe: 'Melaka', tags: ['Melaka', 'Malaysia'], desc: 'Lokasi pilihan 4.5+ di Melaka.' },
+        { id: 'a_famosa', name: 'A Famosa (Porta de Santiago)', category: 'culture', rating: 4.5, reviews: 33800, price: '', hours: 'Masa operasi berbeza', area: 'Melaka', address: 'Jalan Parameswara, Bandar Hilir, Melaka', lat: 2.191607, lng: 102.250778, vibe: 'Melaka', tags: ['Melaka', 'Malaysia'], desc: 'Lokasi pilihan 4.5+ di Melaka.' },
+        { id: 'stadthuys', name: 'Stadthuys Dutch Square', category: 'culture', rating: 4.6, reviews: 29100, price: '', hours: 'Masa operasi berbeza', area: 'Melaka', address: 'Jalan Gereja, Bandar Hilir, Bandaraya Melaka, Melaka Tengah', lat: 2.194066, lng: 102.248957, vibe: 'Melaka', tags: ['Melaka', 'Malaysia'], desc: 'Lokasi pilihan 4.5+ di Melaka.' },
+        { id: 'melaka_river', name: 'Melaka River Walk', category: 'nightlife', rating: 4.6, reviews: 18900, price: '', hours: 'Masa operasi berbeza', area: 'Melaka', address: 'Jalan Bunga Raya Pantai, Kampung Jawa, Malacca City, Melaka Tengah', lat: 2.20147, lng: 102.250138, vibe: 'Melaka', tags: ['Melaka', 'Malaysia'], desc: 'Lokasi pilihan 4.5+ di Melaka.' },
+        { id: 'klebang_beach', name: 'Pantai Klebang Melaka', category: 'nature', rating: 4.5, reviews: 14600, price: '', hours: 'Masa operasi berbeza', area: 'Melaka', address: 'Jalan Pantai Klebang, Taman Klebang Jaya, Klebang Besar, Kampung Klebang Besar', lat: 2.214019, lng: 102.207429, vibe: 'Melaka', tags: ['Melaka', 'Malaysia'], desc: 'Lokasi pilihan 4.5+ di Melaka.' },
+        { id: 'the_shore_mlk', name: 'The Shore Sky Tower', category: 'entertainment', rating: 4.5, reviews: 8900, price: '', hours: 'Masa operasi berbeza', area: 'Melaka', address: 'Jalan Persisiran Bunga Raya, Kampung Jawa, Bandaraya Melaka, Melaka Tengah', lat: 2.202749, lng: 102.249613, vibe: 'Melaka', tags: ['Melaka', 'Malaysia'], desc: 'Lokasi pilihan 4.5+ di Melaka.' },
+        { id: 'teluk_cempedak', name: 'Teluk Cempedak Beach', category: 'nature', rating: 4.6, reviews: 24100, price: '', hours: 'Masa operasi berbeza', area: 'Kuantan, Pahang', address: 'Teluk Cempedak Beach, Tok Sira, Kuantan, Pahang', lat: 3.810065, lng: 103.372664, vibe: 'Kuantan, Pahang', tags: ['Kuantan', 'Malaysia'], desc: 'Lokasi pilihan 4.5+ di Kuantan, Pahang.' },
+        { id: 'boh_cameron', name: 'BOH Tea Sungai Palas', category: 'nature', rating: 4.7, reviews: 21500, price: '', hours: 'Masa operasi berbeza', area: 'Cameron Highlands', address: 'Brinchang, Cameron Highlands, Pahang', lat: 4.51534, lng: 101.415901, vibe: 'Cameron Highlands', tags: ['Cameron Highlands', 'Malaysia'], desc: 'Lokasi pilihan 4.5+ di Cameron Highlands.' },
+        { id: 'cenang_beach', name: 'Pantai Cenang', category: 'nature', rating: 4.6, reviews: 27300, price: '', hours: 'Masa operasi berbeza', area: 'Langkawi, Kedah', address: 'Pantai Cenang, Perlis', lat: 6.29369, lng: 99.72786, vibe: 'Langkawi, Kedah', tags: ['Langkawi', 'Malaysia'], desc: 'Lokasi pilihan 4.5+ di Langkawi, Kedah.' },
+        { id: 'kt_drawbridge', name: 'Kuala Terengganu Drawbridge', category: 'nightlife', rating: 4.6, reviews: 17400, price: '', hours: 'Masa operasi berbeza', area: 'Kuala Terengganu', address: 'Kuala Terengganu, Terengganu', lat: 5.319653, lng: 103.132102, vibe: 'Kuala Terengganu', tags: ['Kuala Terengganu', 'Malaysia'], desc: 'Lokasi pilihan 4.5+ di Kuala Terengganu.' },
+        { id: 'crystal_mosque', name: 'Masjid Kristal', category: 'culture', rating: 4.6, reviews: 14800, price: '', hours: 'Masa operasi berbeza', area: 'Kuala Terengganu', address: 'Jalan Losong Feri, Pulau Wan Man, Pulau-Pulau, Kuala Terengganu', lat: 5.322278, lng: 103.120609, vibe: 'Kuala Terengganu', tags: ['Kuala Terengganu', 'Malaysia'], desc: 'Lokasi pilihan 4.5+ di Kuala Terengganu.' },
+        { id: 'tanjung_aru', name: 'Tanjung Aru Sunset Beach', category: 'nature', rating: 4.6, reviews: 28900, price: '', hours: 'Masa operasi berbeza', area: 'Kota Kinabalu, Sabah', address: 'Tanjung Aru, Kota Kinabalu, Sabah', lat: 5.947405, lng: 116.045467, vibe: 'Kota Kinabalu, Sabah', tags: ['Kota Kinabalu', 'Malaysia'], desc: 'Lokasi pilihan 4.5+ di Kota Kinabalu, Sabah.' },
+        { id: 'signal_hill_kk', name: 'Signal Hill Observatory', category: 'hidden', rating: 4.5, reviews: 4200, price: '', hours: 'Masa operasi berbeza', area: 'Kota Kinabalu, Sabah', address: 'Jalan Bukit Bendera, Kota Kinabalu, Bahagian Pantai Barat, 88450', lat: 5.985517, lng: 116.079224, vibe: 'Kota Kinabalu, Sabah', tags: ['Kota Kinabalu', 'Malaysia'], desc: 'Lokasi pilihan 4.5+ di Kota Kinabalu, Sabah.' },
+        { id: 'kuching_waterfront', name: 'Kuching Waterfront', category: 'nightlife', rating: 4.7, reviews: 19600, price: '', hours: 'Masa operasi berbeza', area: 'Kuching, Sarawak', address: 'Jalan Main Bazar, Kuching, Bahagian Kuching, 93000', lat: 1.559291, lng: 110.346815, vibe: 'Kuching, Sarawak', tags: ['Kuching', 'Malaysia'], desc: 'Lokasi pilihan 4.5+ di Kuching, Sarawak.' },
+        { id: 'carpenter_st', name: 'Carpenter Street Kuching', category: 'food', rating: 4.5, reviews: 6300, price: '', hours: 'Masa operasi berbeza', area: 'Kuching, Sarawak', address: 'Lebuh Carpenter, Kuching, Bahagian Kuching, 93000', lat: 1.558094, lng: 110.346401, vibe: 'Kuching, Sarawak', tags: ['Kuching', 'Malaysia'], desc: 'Lokasi pilihan 4.5+ di Kuching, Sarawak.' },
+        { id: 'tan_hiok_nee', name: 'Tan Hiok Nee Heritage Street', category: 'hidden', rating: 4.5, reviews: 5100, price: '', hours: 'Masa operasi berbeza', area: 'Johor Bahru', address: 'Jalan Tan Hiok Nee, Johor Bahru', lat: 1.456236, lng: 103.763208, vibe: 'Johor Bahru', tags: ['Johor Bahru', 'Malaysia'], desc: 'Lokasi pilihan 4.5+ di Johor Bahru.' },
+        { id: 'kek_lok_tong', name: 'Kek Lok Tong Cave Temple', category: 'nature', rating: 4.7, reviews: 9400, price: '', hours: 'Masa operasi berbeza', area: 'Ipoh, Perak', address: 'Gunung Rapat, Ipoh, Perak', lat: 4.5582, lng: 101.1277, vibe: 'Ipoh, Perak', tags: ['Ipoh', 'Malaysia'], desc: 'Lokasi pilihan 4.5+ di Ipoh, Perak.' },
+        { id: 'langkawi_skybridge', name: 'Langkawi Sky Bridge', category: 'hidden', rating: 4.7, reviews: 32600, price: '', hours: 'Masa operasi berbeza', area: 'Langkawi, Kedah', address: 'Gunung Mat Cincang, Langkawi, Kedah', lat: 6.3863, lng: 99.6621, vibe: 'Langkawi, Kedah', tags: ['Langkawi', 'Malaysia'], desc: 'Lokasi pilihan 4.5+ di Langkawi, Kedah.' },
+        { id: 'gaya_street', name: 'Gaya Street Sunday Market', category: 'food', rating: 4.5, reviews: 11400, price: '', hours: 'Masa operasi berbeza', area: 'Kota Kinabalu, Sabah', address: 'Jalan Gaya, Kota Kinabalu, Sabah', lat: 5.982866, lng: 116.076592, vibe: 'Kota Kinabalu, Sabah', tags: ['Kota Kinabalu', 'Malaysia'], desc: 'Lokasi pilihan 4.5+ di Kota Kinabalu, Sabah.' },
+        { id: 'borneo_museum', name: 'Borneo Cultures Museum', category: 'culture', rating: 4.8, reviews: 12700, price: '', hours: 'Masa operasi berbeza', area: 'Kuching, Sarawak', address: 'Jalan Tun Abang Haji Openg, Kuching, Sarawak', lat: 1.556736, lng: 110.344013, vibe: 'Kuching, Sarawak', tags: ['Kuching', 'Malaysia'], desc: 'Lokasi pilihan 4.5+ di Kuching, Sarawak.' },
       ];
 
       // ================================================================
       // 3. APP STATE
       // ================================================================
-      const DEFAULT_CENTER = [101.6969, 3.1466];
+      const savedLastPos = (() => {
+        try {
+          const p = JSON.parse(localStorage.getItem('jalanje_last_pos') || 'null');
+          if (p && Number.isFinite(p.lat) && Number.isFinite(p.lng)) return p;
+        } catch (_) {}
+        return null;
+      })();
+      const DEFAULT_CENTER = savedLastPos ? [savedLastPos.lng, savedLastPos.lat] : [101.6969, 3.1466];
       const TRAVEL_MODES = {
         car:     { label: 'Kereta', icon: 'car', osrm: 'driving', gMode: 'DRIVING', speedMul: 1.0 },
         moto:    { label: 'Motor', icon: 'moto', osrm: 'driving', gMode: 'DRIVING', speedMul: 0.78 },
@@ -1220,6 +1275,25 @@
       let gStreetView = null;
 
       function ensureRouteLayers() {
+        // Ensure ALL styles (including Dark Mode!) render real 3D buildings across all of Malaysia
+        if (map.getSource('openmaptiles') && !map.getLayer('building-3d')) {
+          const isDark = state.mapStyle === 'dark';
+          const beforeId = map.getStyle().layers.find(l => l.type === 'symbol')?.id;
+          map.addLayer({
+            id: 'building-3d',
+            type: 'fill-extrusion',
+            source: 'openmaptiles',
+            'source-layer': 'building',
+            minzoom: 13.5,
+            filter: ['!', ['has', 'hide_3d']],
+            paint: {
+              'fill-extrusion-color': isDark ? '#2a303c' : 'hsl(35,8%,85%)',
+              'fill-extrusion-height': ['coalesce', ['get', 'render_height'], 12],
+              'fill-extrusion-base': ['coalesce', ['get', 'render_min_height'], 0],
+              'fill-extrusion-opacity': isDark ? 0.88 : 0.82
+            }
+          }, beforeId);
+        }
         if (!map.getSource('gps-accuracy-src')) {
           map.addSource('gps-accuracy-src', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
           map.addLayer({ id: 'gps-accuracy-fill', type: 'fill', source: 'gps-accuracy-src', paint: { 'fill-color': '#007aff', 'fill-opacity': 0.14 } });
@@ -1655,6 +1729,18 @@
 
       function updateGpsMarker(lat, lng, accuracyM = state.gpsAccuracyM) {
         state.gpsAccuracyM = Number.isFinite(accuracyM) ? Math.round(accuracyM) : state.gpsAccuracyM;
+        const pill = document.getElementById('gps-acc-pill');
+        const pDot = document.getElementById('gps-acc-dot');
+        const pTxt = document.getElementById('gps-acc-text');
+        if (pill && pDot && pTxt && state.gpsAccuracyM != null) {
+          pill.classList.remove('hidden');
+          pTxt.textContent = state.gpsAccuracyM >= 1000 ? `±${(state.gpsAccuracyM / 1000).toFixed(1)}km` : `±${state.gpsAccuracyM}m`;
+          pDot.className = state.gpsAccuracyM <= 25
+            ? 'w-1.5 h-1.5 rounded-full bg-emerald-500'
+            : state.gpsAccuracyM <= 100
+            ? 'w-1.5 h-1.5 rounded-full bg-amber-500'
+            : 'w-1.5 h-1.5 rounded-full bg-red-500';
+        }
         if (state.engine === 'google' && gmap) {
           if (!state.gGpsMarker) {
             state.gGpsMarker = new google.maps.Marker({
@@ -1687,55 +1773,77 @@
         }
       }
 
-      // Multi-sample high-accuracy GPS lock (refines out coarse cell-tower/Wi-Fi jumps)
+      // Unified GPS reading processor (native Android satellite GPS + iOS/Web watchPosition)
+      let gpsSession = { active: false, fly: false, autoCentered: false, bestAcc: Infinity, startedAt: 0, lockedToast: false };
+
+      function processGpsReading(lat, lng, accuracy, heading, speed, ts) {
+        if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
+        const now = Date.now();
+        // Reject stale cached positions older than 30s
+        if (ts && (now - ts) > 30000) return;
+        const acc = Number.isFinite(accuracy) ? accuracy : 999;
+        const ageMs = now - (gpsSession.startedAt || now);
+
+        const prev = state.userPos;
+        const movedM = prev ? haversineKm(prev.lat, prev.lng, lat, lng) * 1000 : Infinity;
+
+        // Accept if: first reading, strictly more accurate, moved meaningfully, or fresh post-settle fix
+        const isFirst = !prev || gpsSession.bestAcc === Infinity;
+        const movedEnough = movedM > Math.max(15, acc * 0.4);
+        const shouldAccept = isFirst || acc <= gpsSession.bestAcc || movedEnough || (ageMs > 12000 && acc <= 65);
+        if (!shouldAccept) return;
+
+        gpsSession.bestAcc = Math.min(gpsSession.bestAcc, acc);
+        state.userPos = { lat, lng, heading: Number.isFinite(heading) && heading >= 0 ? heading : null, speed: Number.isFinite(speed) && speed >= 0 ? speed : null };
+        state.gpsAccuracyM = Math.round(acc);
+        localStorage.setItem('jalanje_last_pos', JSON.stringify({ lat, lng, acc: state.gpsAccuracyM, ts: now }));
+        updateGpsMarker(lat, lng, acc);
+
+        if (gpsSession.fly && (!gpsSession.autoCentered || (gpsSession.autoCentered && acc <= 25 && movedM > 40))) {
+          gpsSession.autoCentered = true;
+          const targetZoom = acc <= 25 ? 16.5 : acc <= 80 ? 15.5 : 14.3;
+          flyToPoint(lat, lng, targetZoom);
+        }
+
+        if (acc <= 20) {
+          if (!gpsSession.lockedToast) {
+            gpsSession.lockedToast = true;
+            showToast(`Lokasi tepat (±${Math.round(acc)} m)`);
+          }
+        } else if (isFirst && gpsSession.fly) {
+          if (acc > 150) {
+            showToast(`Isyarat kasar (±${Math.round(acc)} m) — hidupkan Lokasi Tepat`);
+          } else {
+            showToast(`Lokasi dikesan (±${Math.round(acc)} m) — menala...`);
+          }
+        }
+      }
+
+      window.onNativeGpsFix = (lat, lng, acc, bearing, speed, ts) => {
+        processGpsReading(lat, lng, acc, bearing, speed, ts);
+      };
+
       function locateUser(fly = true) {
-        if (!navigator.geolocation) { showToast('GPS tidak disokong pada peranti ini'); return; }
+        gpsSession = { active: true, fly, autoCentered: false, bestAcc: Infinity, startedAt: Date.now(), lockedToast: false };
+        if (fly) showToast('Menala isyarat GPS tepat...');
+
+        // Prefer native Android satellite GPS bridge when running inside APK
+        if (window.AndroidGPS && typeof window.AndroidGPS.requestHighAccuracy === 'function') {
+          window.AndroidGPS.requestHighAccuracy();
+        }
+
+        if (!navigator.geolocation) {
+          if (!window.AndroidGPS) showToast('GPS tidak disokong pada peranti ini');
+          return;
+        }
         if (state.gpsRefineWatchId != null) {
           navigator.geolocation.clearWatch(state.gpsRefineWatchId);
           state.gpsRefineWatchId = null;
         }
-        showToast('Menala isyarat GPS tepat...');
-        let bestAcc = Infinity;
-        let firstFix = true;
-        const startedAt = Date.now();
-        let lockedToastShown = false;
-
         state.gpsRefineWatchId = navigator.geolocation.watchPosition(
           (pos) => {
-            const { latitude: lat, longitude: lng, accuracy } = pos.coords;
-            const acc = Number.isFinite(accuracy) ? accuracy : 999;
-            const ageMs = Date.now() - startedAt;
-
-            // Accept reading if strictly more accurate, first fix, or newer after 6s settling
-            const shouldAccept = firstFix || acc <= bestAcc || (ageMs > 6000 && acc <= 45);
-            if (!shouldAccept) return;
-
-            const isFirst = firstFix;
-            firstFix = false;
-            bestAcc = Math.min(bestAcc, acc);
-            state.userPos = { lat, lng };
-            state.gpsAccuracyM = Math.round(acc);
-            updateGpsMarker(lat, lng, acc);
-
-            if (fly && (isFirst || acc <= 25)) {
-              const targetZoom = acc <= 25 ? 16.5 : acc <= 80 ? 15.5 : 14.3;
-              flyToPoint(lat, lng, targetZoom);
-            }
-
-            if (acc <= 18) {
-              if (!lockedToastShown) {
-                lockedToastShown = true;
-                showToast(`Lokasi tepat (±${Math.round(acc)} m)`);
-              }
-            } else if (isFirst) {
-              showToast(`Lokasi dikesan (±${Math.round(acc)} m) — menala...`);
-            }
-
-            // Keep refining for up to 14s until high accuracy achieved; keep gentle updates alive
-            if (ageMs > 14000 && acc <= 30 && !lockedToastShown) {
-              lockedToastShown = true;
-              showToast(`Lokasi dikunci (±${Math.round(acc)} m)`);
-            }
+            const c = pos.coords;
+            processGpsReading(c.latitude, c.longitude, c.accuracy, c.heading, c.speed, pos.timestamp);
           },
           (err) => {
             if (state.gpsRefineWatchId != null) {
@@ -1744,7 +1852,7 @@
             }
             if (err && err.code === 1) {
               showToast('Lokasi disekat — hidupkan Lokasi Tepat di Tetapan');
-            } else {
+            } else if (!state.userPos) {
               showToast('Isyarat GPS lemah — cuba di kawasan terbuka');
             }
             if (fly && !state.userPos) flyToPoint(DEFAULT_CENTER[1], DEFAULT_CENTER[0], 13.8);
@@ -1758,7 +1866,7 @@
       function getOriginCoords() {
         if (state.origin) return { lat: state.origin.lat, lng: state.origin.lng, name: state.origin.name };
         if (state.userPos) return { lat: state.userPos.lat, lng: state.userPos.lng, name: 'Lokasi Saya' };
-        return { lat: 3.133898, lng: 101.687987, name: 'KL Sentral' };
+        return { lat: DEFAULT_CENTER[1], lng: DEFAULT_CENTER[0], name: savedLastPos ? 'Lokasi Terakhir' : 'KL Sentral' };
       }
 
       function haversineKm(lat1, lng1, lat2, lng2) {
@@ -2590,8 +2698,13 @@
       wireDirInput('dir-origin-input', true);
       wireDirInput('dir-dest-input', false);
 
-      // Jalanje Roulette (Uses Google Places 4.5+ live nearby search when Google Maps is active!)
-      function eligibleCurated(catId) { return CURATED_POIS.filter(p => p.category === catId && (p.rating || 0) >= state.jMinRating); }
+      // Jalanje Roulette (Uses Google Places live OR nearby curated Malaysia spots around user!)
+      function eligibleCurated(catId) {
+        const all = CURATED_POIS.filter(p => p.category === catId && (p.rating || 0) >= state.jMinRating);
+        const orig = getOriginCoords();
+        const nearby = all.filter(p => haversineKm(orig.lat, orig.lng, p.lat, p.lng) <= 35);
+        return nearby.length ? nearby : all;
+      }
 
       function fetchGoogleCategoryPool(catId) {
         return new Promise((resolve) => {
@@ -2631,7 +2744,7 @@
         });
         document.getElementById('toggle-mystery').checked = state.jMystery;
         document.getElementById('btn-j-all').textContent = state.jCats.size === CATEGORIES.length ? 'Kosongkan' : 'Pilih Semua';
-        document.getElementById('j-source-tag').textContent = state.engine === 'google' ? 'Google Live' : 'KL';
+        document.getElementById('j-source-tag').textContent = state.engine === 'google' ? 'Google Live' : 'MY';
 
         const grid = document.getElementById('j-cat-grid');
         grid.innerHTML = CATEGORIES.map(c => {
@@ -3029,7 +3142,7 @@
         if (navigator.permissions && navigator.permissions.query) {
           navigator.permissions.query({ name: 'geolocation' }).then((status) => {
             if (status.state === 'granted') {
-              locateUser(false);
+              locateUser(true);
             } else if (status.state === 'prompt') {
               maybeShow();
             }

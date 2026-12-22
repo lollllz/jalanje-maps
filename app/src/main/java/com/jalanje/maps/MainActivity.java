@@ -3,10 +3,15 @@ package com.jalanje.maps;
 import android.Manifest;
 import android.annotation.SuppressLint;
 import android.app.Activity;
+import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.location.Location;
+import android.location.LocationListener;
+import android.location.LocationManager;
 import android.net.Uri;
 import android.os.Bundle;
+import android.os.Looper;
 import android.speech.tts.TextToSpeech;
 import android.webkit.GeolocationPermissions;
 import android.webkit.JavascriptInterface;
@@ -24,18 +29,101 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
     private TextToSpeech tts;
     private boolean ttsReady = false;
     private String ttsStatus = "Menyediakan enjin TTS Android...";
+    private LocationManager locationManager;
+    private Location bestLocation;
+    private boolean gpsActive = false;
+
+    private final LocationListener nativeLocationListener = new LocationListener() {
+        @Override
+        public void onLocationChanged(Location loc) {
+            if (loc == null) return;
+            if (isBetterLocation(loc, bestLocation)) {
+                bestLocation = loc;
+                dispatchNativeLocation(loc);
+            }
+        }
+        @Override public void onStatusChanged(String provider, int status, Bundle extras) {}
+        @Override public void onProviderEnabled(String provider) {}
+        @Override public void onProviderDisabled(String provider) {}
+    };
+
+    private boolean isBetterLocation(Location candidate, Location current) {
+        if (current == null) return true;
+        long timeDelta = candidate.getTime() - current.getTime();
+        boolean isSignificantlyNewer = timeDelta > 20_000;
+        boolean isSignificantlyOlder = timeDelta < -20_000;
+        if (isSignificantlyNewer) return true;
+        if (isSignificantlyOlder) return false;
+
+        int accDelta = (int) (candidate.getAccuracy() - current.getAccuracy());
+        boolean isMoreAccurate = accDelta < 0;
+        boolean isNewer = timeDelta > 0;
+        boolean isNotMuchWorse = accDelta <= 25;
+        boolean sameProvider = candidate.getProvider() != null && candidate.getProvider().equals(current.getProvider());
+        return isMoreAccurate || (isNewer && sameProvider && isNotMuchWorse) || (isNewer && accDelta <= 0);
+    }
+
+    private void dispatchNativeLocation(Location loc) {
+        if (webView == null || loc == null) return;
+        final double lat = loc.getLatitude();
+        final double lng = loc.getLongitude();
+        final float acc = loc.hasAccuracy() ? loc.getAccuracy() : 999f;
+        final float bearing = loc.hasBearing() ? loc.getBearing() : -1f;
+        final float speed = loc.hasSpeed() ? loc.getSpeed() : -1f;
+        final long ts = loc.getTime();
+        final String js = String.format(
+            Locale.US,
+            "window.onNativeGpsFix && window.onNativeGpsFix(%.7f,%.7f,%.1f,%.1f,%.2f,%d);",
+            lat, lng, acc, bearing, speed, ts
+        );
+        webView.post(() -> webView.evaluateJavascript(js, null));
+    }
+
+    @SuppressLint("MissingPermission")
+    private void startNativeGps() {
+        if (checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED
+                && checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
+            return;
+        }
+        if (locationManager == null) {
+            locationManager = (LocationManager) getSystemService(Context.LOCATION_SERVICE);
+        }
+        if (locationManager == null) return;
+        stopNativeGps();
+        gpsActive = true;
+
+        // Seed with freshest accurate last-known location if recent (< 2 min)
+        Location lastGps = null, lastNet = null;
+        try { lastGps = locationManager.getLastKnownLocation(LocationManager.GPS_PROVIDER); } catch (Exception ignored) {}
+        try { lastNet = locationManager.getLastKnownLocation(LocationManager.NETWORK_PROVIDER); } catch (Exception ignored) {}
+        long now = System.currentTimeMillis();
+        if (lastGps != null && (now - lastGps.getTime()) < 120_000) bestLocation = lastGps;
+        if (lastNet != null && (now - lastNet.getTime()) < 120_000 && isBetterLocation(lastNet, bestLocation)) bestLocation = lastNet;
+        if (bestLocation != null) dispatchNativeLocation(bestLocation);
+
+        try {
+            if (locationManager.isProviderEnabled(LocationManager.GPS_PROVIDER)) {
+                locationManager.requestLocationUpdates(LocationManager.GPS_PROVIDER, 1000L, 1f, nativeLocationListener, Looper.getMainLooper());
+            }
+        } catch (Exception ignored) {}
+        try {
+            if (locationManager.isProviderEnabled(LocationManager.NETWORK_PROVIDER)) {
+                locationManager.requestLocationUpdates(LocationManager.NETWORK_PROVIDER, 2000L, 5f, nativeLocationListener, Looper.getMainLooper());
+            }
+        } catch (Exception ignored) {}
+    }
+
+    private void stopNativeGps() {
+        if (locationManager != null && gpsActive) {
+            try { locationManager.removeUpdates(nativeLocationListener); } catch (Exception ignored) {}
+            gpsActive = false;
+        }
+    }
 
     @SuppressLint({"SetJavaScriptEnabled", "JavascriptInterface"})
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-
-        if (checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
-            requestPermissions(new String[]{
-                Manifest.permission.ACCESS_FINE_LOCATION,
-                Manifest.permission.ACCESS_COARSE_LOCATION
-            }, REQ_LOCATION);
-        }
 
         tts = new TextToSpeech(this, this);
 
@@ -77,9 +165,33 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
         });
 
         webView.addJavascriptInterface(new AndroidTTSBridge(), "AndroidTTS");
+        webView.addJavascriptInterface(new AndroidGPSBridge(), "AndroidGPS");
 
         setContentView(webView);
         webView.loadUrl("file:///android_asset/index.html");
+
+        if (checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[]{
+                Manifest.permission.ACCESS_FINE_LOCATION,
+                Manifest.permission.ACCESS_COARSE_LOCATION
+            }, REQ_LOCATION);
+        } else {
+            startNativeGps();
+        }
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED) {
+            startNativeGps();
+        }
+    }
+
+    @Override
+    protected void onPause() {
+        super.onPause();
+        stopNativeGps();
     }
 
     @Override
@@ -104,6 +216,28 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
         } else {
             ttsReady = false;
             ttsStatus = "TTS Android tidak tersedia (sari kata aktif)";
+        }
+    }
+
+    private class AndroidGPSBridge {
+        @JavascriptInterface
+        public void requestHighAccuracy() {
+            runOnUiThread(() -> {
+                if (checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
+                    requestPermissions(new String[]{
+                        Manifest.permission.ACCESS_FINE_LOCATION,
+                        Manifest.permission.ACCESS_COARSE_LOCATION
+                    }, REQ_LOCATION);
+                } else {
+                    startNativeGps();
+                    if (bestLocation != null) dispatchNativeLocation(bestLocation);
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public boolean hasPermission() {
+            return checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED;
         }
     }
 
@@ -141,6 +275,7 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
     public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults);
         if (requestCode == REQ_LOCATION && grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
+            startNativeGps();
             if (webView != null) {
                 webView.post(() -> webView.evaluateJavascript("window.onAndroidLocationPermissionGranted && window.onAndroidLocationPermissionGranted()", null));
             }
@@ -165,6 +300,7 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
 
     @Override
     protected void onDestroy() {
+        stopNativeGps();
         if (tts != null) { tts.stop(); tts.shutdown(); }
         if (webView != null) webView.destroy();
         super.onDestroy();
