@@ -1,0 +1,2602 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Jalanje Maps — Kuala Lumpur</title>
+  <script src="./tailwindcss.min.js"></script>
+  <style>
+    :root {
+      --background: #f8fafc;
+      --card: #ffffff;
+      --foreground: #0f172a;
+      --muted-foreground: #64748b;
+      --border: #cbd5e1;
+      --card-border: #e2e8f0;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --background: #0f172a;
+        --card: #1e293b;
+        --foreground: #f8fafc;
+        --muted-foreground: #94a3b8;
+        --border: #334155;
+        --card-border: #293548;
+      }
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: var(--background);
+      color: var(--foreground);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Arial, sans-serif;
+    }
+    #map-canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+      cursor: grab;
+    }
+    #map-canvas:active { cursor: grabbing; }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    .glass-surface {
+      background: color-mix(in srgb, var(--card) 94%, transparent);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+    }
+    .panel-shadow {
+      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.16), 0 1px 4px rgba(0, 0, 0, 0.08);
+    }
+    .chip-shadow {
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12);
+    }
+    .jalanje-btn {
+      background: linear-gradient(135deg, #f97316 0%, #ef4444 100%);
+      color: #ffffff;
+      box-shadow: 0 6px 20px rgba(239, 68, 68, 0.38);
+    }
+    .jalanje-btn:hover {
+      filter: brightness(1.06);
+      transform: translateY(-1px);
+    }
+    .jalanje-btn:active { transform: translateY(0) scale(0.98); }
+    .nav-banner {
+      background: #0f7a53;
+      color: #ffffff;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
+    }
+    .nav-next-pill {
+      background: #0b5d3f;
+      color: #e6f7ef;
+    }
+    @keyframes slideUp {
+      from { opacity: 0; transform: translateY(16px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
+    @keyframes pulseRing {
+      0% { transform: scale(0.95); opacity: 0.7; }
+      70% { transform: scale(1.22); opacity: 0; }
+      100% { transform: scale(1.22); opacity: 0; }
+    }
+    @keyframes reelTick {
+      0% { transform: translateY(-6px); opacity: 0.6; }
+      50% { transform: translateY(2px); opacity: 1; }
+      100% { transform: translateY(0); opacity: 1; }
+    }
+    .animate-slide-up { animation: slideUp 0.22s ease-out; }
+    .animate-fade-in { animation: fadeIn 0.18s ease-out; }
+    .animate-reel { animation: reelTick 0.12s ease-out; }
+    .jalanje-pulse::before {
+      content: "";
+      position: absolute;
+      inset: -4px;
+      border-radius: 9999px;
+      background: linear-gradient(135deg, #f97316, #ef4444);
+      animation: pulseRing 2.2s infinite;
+      z-index: -1;
+    }
+    .modal-backdrop {
+      background: rgba(0, 0, 0, 0.48);
+      backdrop-filter: blur(4px);
+    }
+    .cat-card-active {
+      border-color: #f97316 !important;
+      background: color-mix(in srgb, #f97316 14%, var(--card)) !important;
+    }
+  </style>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] select-none overflow-hidden">
+
+  <!-- Full-Viewport Interactive Map Canvas -->
+  <canvas id="map-canvas" aria-label="Peta interaktif Kuala Lumpur"></canvas>
+
+  <!-- Subtle Watermark / Compass Hint -->
+  <div id="map-scale" class="fixed bottom-2 left-2 z-10 pointer-events-none hidden sm:flex items-center gap-2 px-2 py-0.5 rounded bg-[var(--card)]/80 border border-[var(--card-border)] text-[11px] text-[var(--muted-foreground)] font-mono">
+    <span>Jalanje Maps · Kuala Lumpur</span>
+    <span class="opacity-40">|</span>
+    <span id="scale-label">500 m</span>
+    <div id="scale-bar" class="h-1 border-b-2 border-l-2 border-r-2 border-[var(--muted-foreground)] w-14"></div>
+  </div>
+
+  <!-- Top Left: Search Bar + Category Chips (hidden during active nav) -->
+  <div id="top-search-ui" class="fixed top-3 left-3 right-3 z-20 flex flex-col gap-2 pointer-events-none sm:flex-row sm:items-start sm:right-auto">
+    <!-- Search Input Box -->
+    <div class="relative w-full sm:w-[340px] pointer-events-auto">
+      <div class="glass-surface panel-shadow border border-[var(--border)] rounded-2xl flex items-center px-3 py-2 gap-2">
+        <button id="btn-brand" title="Jalanje Maps" class="w-8 h-8 rounded-full flex items-center justify-center shrink-0 bg-[#f97316]/15 text-[#f97316] font-bold text-sm hover:bg-[#f97316]/25 transition">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5a2.5 2.5 0 010-5 2.5 2.5 0 010 5z"/></svg>
+        </button>
+        <input
+          id="search-input"
+          type="text"
+          autocomplete="off"
+          placeholder="Cari di Jalanje Maps KL..."
+          class="flex-1 min-w-0 bg-transparent text-sm text-[var(--foreground)] placeholder:text-[var(--muted-foreground)] focus:outline-none select-text"
+        />
+        <button id="btn-clear-search" class="hidden w-7 h-7 rounded-full items-center justify-center text-[var(--muted-foreground)] hover:bg-[var(--border)]/50 transition" title="Kosongkan">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg>
+        </button>
+        <div class="w-px h-5 bg-[var(--border)]"></div>
+        <button id="btn-open-directions" class="w-8 h-8 rounded-full flex items-center justify-center text-[#2563eb] hover:bg-[#2563eb]/15 transition shrink-0" title="Arah / Directions">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="currentColor"><path d="M21.71 11.29l-9-9a1 1 0 00-1.42 0l-9 9a1 1 0 000 1.42l9 9a1 1 0 001.42 0l9-9a1 1 0 000-1.42zM14 14.5V12h-4v3H8v-4a1 1 0 011-1h5V7.5l3.5 3.5-3.5 3.5z"/></svg>
+        </button>
+      </div>
+
+      <!-- Autocomplete Dropdown -->
+      <div id="search-results" class="hidden mt-1.5 glass-surface panel-shadow border border-[var(--border)] rounded-2xl overflow-hidden max-h-72 overflow-y-auto"></div>
+    </div>
+
+    <!-- Category Filter Chips -->
+    <div id="category-chips" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pointer-events-auto pb-1 sm:pt-1 max-w-full sm:max-w-[calc(100vw-460px)]"></div>
+  </div>
+
+  <!-- Top Right: Voice Toggle + Saved Counter (hidden on narrow mobile inside active nav) -->
+  <div id="top-right-controls" class="fixed top-3 right-3 z-20 hidden sm:flex items-center gap-2">
+    <button id="btn-voice-settings" class="glass-surface chip-shadow border border-[var(--border)] rounded-full px-3 py-1.5 text-xs font-medium flex items-center gap-1.5 hover:border-[#f97316] transition">
+      <span id="voice-dot" class="w-2 h-2 rounded-full bg-emerald-500"></span>
+      <span id="voice-pill-label">Suara: Santai KL</span>
+    </button>
+    <button id="btn-saved-toggle" class="glass-surface chip-shadow border border-[var(--border)] rounded-full px-3 py-1.5 text-xs font-medium flex items-center gap-1.5 hover:border-[#f97316] transition">
+      <svg class="w-3.5 h-3.5 text-amber-500" viewBox="0 0 24 24" fill="currentColor"><path d="M17 3H7c-1.1 0-2 .9-2 2v16l7-3 7 3V5c0-1.1-.9-2-2-2z"/></svg>
+      <span>Simpan</span>
+      <span id="saved-count" class="px-1.5 py-0.2 rounded-full bg-[var(--foreground)]/10 text-[11px] font-mono">0</span>
+    </button>
+  </div>
+
+  <!-- Live Navigation Top Banner -->
+  <div id="nav-banner" class="hidden fixed top-3 left-3 right-3 sm:left-1/2 sm:-translate-x-1/2 sm:w-[440px] sm:right-auto z-30 animate-slide-up">
+    <div class="nav-banner rounded-2xl overflow-hidden">
+      <div class="p-3.5 flex items-center gap-3.5">
+        <div id="nav-maneuver-icon" class="w-12 h-12 rounded-xl bg-white/15 flex items-center justify-center shrink-0"></div>
+        <div class="min-w-0 flex-1">
+          <div class="flex items-baseline gap-2">
+            <span id="nav-dist-step" class="text-2xl font-bold tabular-nums tracking-tight">250 m</span>
+            <span id="nav-street-badge" class="text-xs text-emerald-100 truncate"></span>
+          </div>
+          <p id="nav-instruction" class="text-sm font-medium text-white leading-snug line-clamp-2">Terus ke hadapan</p>
+        </div>
+        <button id="btn-nav-mute" class="w-10 h-10 rounded-full bg-white/15 hover:bg-white/25 flex items-center justify-center shrink-0 transition" title="Bisu / Buka Suara">
+          <svg id="icon-vol-on" class="w-5 h-5" viewBox="0 0 24 24" fill="currentColor"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z"/></svg>
+          <svg id="icon-vol-off" class="w-5 h-5 hidden" viewBox="0 0 24 24" fill="currentColor"><path d="M16.5 12c0-1.77-1.02-3.29-2.5-4.03v2.21l2.45 2.45c.03-.2.05-.41.05-.63zm2.5 0c0 .94-.2 1.82-.54 2.64l1.51 1.51A8.796 8.796 0 0021 12c0-4.28-2.99-7.86-7-8.77v2.06c2.89.86 5 3.54 5 6.71zM4.27 3L3 4.27 7.73 9H3v6h4l5 5v-6.73l4.25 4.25c-.67.52-1.42.93-2.25 1.18v2.06a8.99 8.99 0 003.69-1.81L19.73 21 21 19.73l-9-9L4.27 3zM12 4L9.91 6.09 12 8.18V4z"/></svg>
+        </button>
+      </div>
+      <div class="nav-next-pill px-3.5 py-2 flex items-center justify-between text-xs">
+        <div class="flex items-center gap-2 min-w-0">
+          <span class="opacity-80">Seterusnya:</span>
+          <span id="nav-next-text" class="font-medium truncate">—</span>
+        </div>
+        <span id="nav-stop-progress" class="shrink-0 ml-2 px-2 py-0.5 rounded-full bg-white/15 font-mono text-[11px]"></span>
+      </div>
+    </div>
+    <!-- Malay Voice Subtitle Pill -->
+    <div id="voice-subtitle" class="mt-2 glass-surface panel-shadow border border-[var(--border)] rounded-2xl px-3.5 py-2 flex items-center gap-2.5 text-xs">
+      <div class="flex items-center gap-1 shrink-0">
+        <span class="w-1.5 h-3 rounded-full bg-[#f97316] animate-pulse"></span>
+        <span class="w-1.5 h-4 rounded-full bg-[#ef4444] animate-pulse" style="animation-delay:0.15s"></span>
+        <span class="w-1.5 h-2.5 rounded-full bg-[#f97316] animate-pulse" style="animation-delay:0.3s"></span>
+      </div>
+      <p id="voice-subtitle-text" class="text-[var(--foreground)] font-medium leading-snug flex-1 min-w-0">Sedia untuk navigasi suara Bahasa Melayu.</p>
+      <span id="voice-persona-tag" class="shrink-0 px-1.5 py-0.5 rounded bg-[#f97316]/15 text-[#f97316] font-semibold text-[10px] uppercase">Santai KL</span>
+    </div>
+  </div>
+
+  <!-- Live Navigation Bottom Controls -->
+  <div id="nav-bottom-bar" class="hidden fixed bottom-3 left-3 right-3 sm:left-1/2 sm:-translate-x-1/2 sm:w-[440px] sm:right-auto z-30 animate-slide-up">
+    <div class="glass-surface panel-shadow border border-[var(--border)] rounded-2xl p-3 flex flex-col gap-2.5">
+      <div class="flex items-center justify-between gap-2">
+        <div class="min-w-0">
+          <div class="flex items-baseline gap-2">
+            <span id="nav-eta-min" class="text-xl font-bold text-emerald-600 tabular-nums">12 min</span>
+            <span id="nav-total-km" class="text-xs text-[var(--muted-foreground)] font-mono tabular-nums">4.2 km</span>
+          </div>
+          <p id="nav-dest-title" class="text-xs text-[var(--muted-foreground)] truncate">Ke Destinasi</p>
+        </div>
+        <div class="flex items-center gap-1.5 shrink-0">
+          <button id="btn-nav-speed" class="px-2.5 py-1.5 rounded-xl bg-[var(--foreground)]/10 hover:bg-[var(--foreground)]/15 text-xs font-mono font-semibold transition" title="Laju simulasi">1x</button>
+          <button id="btn-nav-playpause" class="w-9 h-9 rounded-xl bg-[#2563eb] hover:bg-[#1d4ed8] text-white flex items-center justify-center transition" title="Main / Jeda">
+            <svg id="icon-pause" class="w-4 h-4" viewBox="0 0 24 24" fill="currentColor"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>
+            <svg id="icon-play" class="w-4 h-4 hidden" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+          </button>
+          <button id="btn-nav-skip" class="w-9 h-9 rounded-xl bg-[var(--foreground)]/10 hover:bg-[var(--foreground)]/15 flex items-center justify-center transition" title="Lompat ke belokan seterusnya">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="currentColor"><path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z"/></svg>
+          </button>
+          <button id="btn-nav-exit" class="px-3 h-9 rounded-xl bg-red-500 hover:bg-red-600 text-white text-xs font-semibold transition">Tamat</button>
+        </div>
+      </div>
+      <!-- Progress Bar -->
+      <div class="h-1.5 w-full rounded-full bg-[var(--border)] overflow-hidden">
+        <div id="nav-progress-bar" class="h-full bg-emerald-500 transition-all duration-150" style="width: 0%"></div>
+      </div>
+      <!-- Quick Persona Switch inside nav -->
+      <div class="flex items-center justify-between text-[11px] text-[var(--muted-foreground)]">
+        <div class="flex items-center gap-1.5">
+          <span>Gaya suara:</span>
+          <button data-nav-persona="santai" class="nav-persona-btn px-2 py-0.5 rounded-full font-medium transition">Santai KL</button>
+          <button data-nav-persona="standard" class="nav-persona-btn px-2 py-0.5 rounded-full font-medium transition">Standard BM</button>
+        </div>
+        <button id="btn-nav-repeat-voice" class="text-[#2563eb] hover:underline font-medium">Ulang arahan</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Right Floating Map Controls (Zoom, Recenter, Layers) -->
+  <div id="map-controls" class="fixed right-3 bottom-24 sm:bottom-8 z-20 flex flex-col items-end gap-2">
+    <!-- Layers Popover -->
+    <div id="layers-popover" class="hidden glass-surface panel-shadow border border-[var(--border)] rounded-2xl p-2 flex flex-col gap-1 w-36 animate-fade-in">
+      <div class="text-[11px] font-semibold text-[var(--muted-foreground)] px-2 pt-0.5 pb-1">Gaya Peta</div>
+      <button data-style="standard" class="layer-btn text-left px-2.5 py-1.5 rounded-xl text-xs font-medium hover:bg-[var(--foreground)]/10 transition flex items-center justify-between">
+        <span>Standard</span><span class="layer-dot w-2 h-2 rounded-full bg-[#2563eb]"></span>
+      </button>
+      <button data-style="night" class="layer-btn text-left px-2.5 py-1.5 rounded-xl text-xs font-medium hover:bg-[var(--foreground)]/10 transition flex items-center justify-between">
+        <span>Malam</span><span class="layer-dot w-2 h-2 rounded-full bg-transparent"></span>
+      </button>
+      <button data-style="terrain" class="layer-btn text-left px-2.5 py-1.5 rounded-xl text-xs font-medium hover:bg-[var(--foreground)]/10 transition flex items-center justify-between">
+        <span>Rupa Bumi</span><span class="layer-dot w-2 h-2 rounded-full bg-transparent"></span>
+      </button>
+    </div>
+
+    <button id="btn-layers" class="w-10 h-10 rounded-full glass-surface chip-shadow border border-[var(--border)] flex items-center justify-center hover:border-[#f97316] transition" title="Gaya peta">
+      <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>
+    </button>
+    <button id="btn-recenter" class="w-10 h-10 rounded-full glass-surface chip-shadow border border-[var(--border)] flex items-center justify-center text-[#2563eb] hover:border-[#2563eb] transition" title="Lokasi saya (KL Sentral)">
+      <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/><circle cx="12" cy="12" r="7"/></svg>
+    </button>
+    <div class="glass-surface chip-shadow border border-[var(--border)] rounded-2xl overflow-hidden flex flex-col">
+      <button id="btn-zoom-in" class="w-10 h-9 flex items-center justify-center hover:bg-[var(--foreground)]/10 text-lg font-medium border-b border-[var(--border)] transition" title="Zum masuk">+</button>
+      <button id="btn-zoom-out" class="w-10 h-9 flex items-center justify-center hover:bg-[var(--foreground)]/10 text-lg font-medium transition" title="Zum keluar">−</button>
+    </div>
+  </div>
+
+  <!-- Prominent Floating "Jalanje!" Button -->
+  <div id="jalanje-fab-wrap" class="fixed bottom-5 left-1/2 -translate-x-1/2 sm:left-auto sm:translate-x-0 sm:right-16 sm:bottom-8 z-20 flex items-center gap-2">
+    <button id="btn-mobile-voice" class="sm:hidden w-11 h-11 rounded-full glass-surface chip-shadow border border-[var(--border)] flex items-center justify-center" title="Tetapan Suara">
+      <svg class="w-4 h-4 text-emerald-500" viewBox="0 0 24 24" fill="currentColor"><path d="M12 14c1.66 0 3-1.34 3-3V5c0-1.66-1.34-3-3-3S9 3.34 9 5v6c0 1.66 1.34 3 3 3zm5.91-3c-.49 0-.9.36-.98.85C16.52 14.2 14.47 16 12 16s-4.52-1.8-4.93-4.15c-.08-.49-.49-.85-.98-.85-.61 0-1.09.54-1 1.14.49 3 2.89 5.35 5.91 5.78V20c0 .55.45 1 1 1s1-.45 1-1v-2.08c3.02-.43 5.42-2.78 5.91-5.78.1-.6-.39-1.14-1-1.14z"/></svg>
+    </button>
+    <button id="btn-open-jalanje" class="relative jalanje-pulse jalanje-btn rounded-full px-5 py-3 font-bold text-sm flex items-center gap-2 transition cursor-pointer">
+      <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="3" width="18" height="18" rx="4"/><circle cx="8.5" cy="8.5" r="1.3" fill="currentColor"/><circle cx="15.5" cy="8.5" r="1.3" fill="currentColor"/><circle cx="12" cy="12" r="1.3" fill="currentColor"/><circle cx="8.5" cy="15.5" r="1.3" fill="currentColor"/><circle cx="15.5" cy="15.5" r="1.3" fill="currentColor"/></svg>
+      <span>Jalanje!</span>
+      <span class="px-1.5 py-0.5 rounded-full bg-white/20 text-[11px] font-semibold">4.5★+</span>
+    </button>
+  </div>
+
+  <!-- Left Drawer: Place Detail Sheet -->
+  <aside id="place-drawer" class="hidden fixed left-3 right-3 bottom-20 sm:right-auto sm:bottom-auto sm:top-[76px] sm:left-3 sm:w-[340px] sm:max-h-[calc(100vh-100px)] z-20 glass-surface panel-shadow border border-[var(--border)] rounded-2xl overflow-hidden flex flex-col animate-slide-up">
+    <div id="place-banner" class="h-24 relative p-3.5 flex flex-col justify-between text-white">
+      <div class="flex items-start justify-between">
+        <span id="place-cat-badge" class="px-2 py-0.5 rounded-full bg-black/30 backdrop-blur text-[11px] font-semibold"></span>
+        <button id="btn-close-place" class="w-7 h-7 rounded-full bg-black/30 hover:bg-black/50 flex items-center justify-center transition">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <div class="flex items-end justify-between">
+        <span id="place-vibe-tag" class="text-xs font-medium bg-black/25 px-2 py-0.5 rounded-lg backdrop-blur"></span>
+        <span id="place-price" class="text-xs font-bold bg-black/25 px-2 py-0.5 rounded-lg"></span>
+      </div>
+    </div>
+    <div class="p-4 overflow-y-auto space-y-3">
+      <div>
+        <h2 id="place-name" class="text-lg font-bold leading-tight"></h2>
+        <div class="flex items-center gap-2 mt-1 text-xs">
+          <span id="place-rating" class="font-bold text-amber-500"></span>
+          <span id="place-reviews" class="text-[var(--muted-foreground)]"></span>
+          <span class="opacity-40">•</span>
+          <span id="place-neighborhood" class="text-[var(--muted-foreground)]"></span>
+        </div>
+        <div id="place-eligible-badge" class="mt-1.5 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium"></div>
+      </div>
+
+      <div class="grid grid-cols-3 gap-2">
+        <button id="btn-place-directions" class="flex flex-col items-center justify-center gap-1 py-2 px-1 rounded-xl bg-[#2563eb] text-white text-xs font-semibold hover:bg-[#1d4ed8] transition">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="currentColor"><path d="M21.71 11.29l-9-9a1 1 0 00-1.42 0l-9 9a1 1 0 000 1.42l9 9a1 1 0 001.42 0l9-9a1 1 0 000-1.42zM14 14.5V12h-4v3H8v-4a1 1 0 011-1h5V7.5l3.5 3.5-3.5 3.5z"/></svg>
+          <span>Arah</span>
+        </button>
+        <button id="btn-place-save" class="flex flex-col items-center justify-center gap-1 py-2 px-1 rounded-xl border border-[var(--border)] hover:bg-[var(--foreground)]/5 text-xs font-semibold transition">
+          <svg id="icon-save-outline" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 21l-7-5-7 5V5a2 2 0 012-2h10a2 2 0 012 2z"/></svg>
+          <svg id="icon-save-filled" class="w-4 h-4 hidden text-amber-500" viewBox="0 0 24 24" fill="currentColor"><path d="M19 21l-7-5-7 5V5a2 2 0 012-2h10a2 2 0 012 2z"/></svg>
+          <span id="save-btn-label">Simpan</span>
+        </button>
+        <button id="btn-place-jalanje-from" class="flex flex-col items-center justify-center gap-1 py-2 px-1 rounded-xl bg-[#f97316]/15 text-[#f97316] hover:bg-[#f97316]/25 text-xs font-semibold transition">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M14.5 9.5l-2 5-5 2 2-5 5-2z"/></svg>
+          <span>Jalanje</span>
+        </button>
+      </div>
+
+      <div class="space-y-2 pt-1 border-t border-[var(--card-border)] text-xs">
+        <div class="flex items-start gap-2.5">
+          <svg class="w-4 h-4 text-[var(--muted-foreground)] shrink-0 mt-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0118 0z"/><circle cx="12" cy="10" r="3"/></svg>
+          <span id="place-address" class="text-[var(--foreground)] select-text"></span>
+        </div>
+        <div class="flex items-start gap-2.5">
+          <svg class="w-4 h-4 text-[var(--muted-foreground)] shrink-0 mt-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>
+          <span id="place-hours" class="text-[var(--foreground)]"></span>
+        </div>
+      </div>
+
+      <div class="pt-1 border-t border-[var(--card-border)]">
+        <div class="text-[11px] font-semibold text-[var(--muted-foreground)] mb-1.5 uppercase tracking-wide">Kenapa Best</div>
+        <p id="place-highlights" class="text-xs leading-relaxed text-[var(--foreground)]"></p>
+        <div id="place-tags" class="flex flex-wrap gap-1.5 mt-2.5"></div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Left Drawer: Directions / Itinerary Panel -->
+  <aside id="directions-panel" class="hidden fixed left-3 right-3 bottom-20 max-h-[68vh] sm:right-auto sm:bottom-auto sm:top-[76px] sm:left-3 sm:w-[355px] sm:max-h-[calc(100vh-100px)] z-20 glass-surface panel-shadow border border-[var(--border)] rounded-2xl overflow-hidden flex flex-col animate-slide-up">
+    <div class="p-3.5 border-b border-[var(--card-border)] space-y-2.5">
+      <div class="flex items-center justify-between">
+        <h2 class="text-sm font-bold flex items-center gap-1.5">
+          <svg class="w-4 h-4 text-[#2563eb]" viewBox="0 0 24 24" fill="currentColor"><path d="M21.71 11.29l-9-9a1 1 0 00-1.42 0l-9 9a1 1 0 000 1.42l9 9a1 1 0 001.42 0l9-9a1 1 0 000-1.42z"/></svg>
+          <span id="dir-panel-title">Arah & Navigasi</span>
+        </h2>
+        <button id="btn-close-directions" class="w-7 h-7 rounded-full hover:bg-[var(--foreground)]/10 flex items-center justify-center transition">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+
+      <!-- Travel Mode Selector -->
+      <div class="grid grid-cols-4 gap-1 bg-[var(--background)] p-1 rounded-xl border border-[var(--card-border)]">
+        <button data-mode="car" class="mode-btn py-1.5 rounded-lg text-xs font-medium flex flex-col items-center gap-0.5 transition">
+          <span>🚗</span><span>Kereta</span>
+        </button>
+        <button data-mode="moto" class="mode-btn py-1.5 rounded-lg text-xs font-medium flex flex-col items-center gap-0.5 transition">
+          <span>🏍️</span><span>Motor</span>
+        </button>
+        <button data-mode="transit" class="mode-btn py-1.5 rounded-lg text-xs font-medium flex flex-col items-center gap-0.5 transition">
+          <span>🚆</span><span>Tren</span>
+        </button>
+        <button data-mode="walk" class="mode-btn py-1.5 rounded-lg text-xs font-medium flex flex-col items-center gap-0.5 transition">
+          <span>🚶</span><span>Jalan</span>
+        </button>
+      </div>
+
+      <!-- Origin / Destination Selects -->
+      <div class="space-y-1.5">
+        <div class="flex items-center gap-2">
+          <span class="w-2.5 h-2.5 rounded-full border-2 border-[#2563eb] bg-white shrink-0"></span>
+          <select id="dir-origin-select" class="flex-1 min-w-0 bg-[var(--background)] border border-[var(--border)] rounded-xl px-2.5 py-1.5 text-xs focus:outline-none focus:border-[#2563eb]"></select>
+        </div>
+        <div id="dir-stops-list" class="space-y-1 pl-4"></div>
+        <div id="dir-single-dest-row" class="flex items-center gap-2">
+          <span class="w-2.5 h-2.5 rounded-full bg-red-500 shrink-0"></span>
+          <select id="dir-dest-select" class="flex-1 min-w-0 bg-[var(--background)] border border-[var(--border)] rounded-xl px-2.5 py-1.5 text-xs focus:outline-none focus:border-[#2563eb]"></select>
+        </div>
+      </div>
+    </div>
+
+    <!-- Summary & Start CTA -->
+    <div id="dir-summary-box" class="px-3.5 py-3 bg-[var(--background)]/60 border-b border-[var(--card-border)] flex items-center justify-between gap-2">
+      <div>
+        <div class="flex items-baseline gap-2">
+          <span id="dir-eta" class="text-lg font-bold text-emerald-600 tabular-nums">— min</span>
+          <span id="dir-distance" class="text-xs font-mono text-[var(--muted-foreground)] tabular-nums">— km</span>
+        </div>
+        <p id="dir-via" class="text-[11px] text-[var(--muted-foreground)] truncate max-w-[180px]">Pilih destinasi untuk laluan</p>
+      </div>
+      <button id="btn-start-nav" class="px-4 py-2 rounded-full bg-[#0f7a53] hover:bg-[#0b5d3f] text-white text-xs font-bold flex items-center gap-1.5 shadow transition disabled:opacity-40" disabled>
+        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2L4.5 20.29l.71.71L12 18l6.79 3 .71-.71z"/></svg>
+        <span>Mula Navigasi</span>
+      </button>
+    </div>
+
+    <!-- Step-by-step Malay directions -->
+    <div id="dir-steps-list" class="p-3 overflow-y-auto space-y-2 flex-1 text-xs"></div>
+  </aside>
+
+  <!-- Saved Places Drawer -->
+  <aside id="saved-drawer" class="hidden fixed right-3 top-14 w-[310px] max-h-[70vh] z-30 glass-surface panel-shadow border border-[var(--border)] rounded-2xl overflow-hidden flex flex-col animate-fade-in">
+    <div class="p-3.5 border-b border-[var(--card-border)] flex items-center justify-between">
+      <h2 class="text-sm font-bold">Tempat Disimpan</h2>
+      <button id="btn-close-saved" class="w-7 h-7 rounded-full hover:bg-[var(--foreground)]/10 flex items-center justify-center">
+        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg>
+      </button>
+    </div>
+    <div id="saved-list" class="p-3 overflow-y-auto space-y-2 text-xs"></div>
+  </aside>
+
+  <!-- Voice Settings Modal/Popover -->
+  <div id="voice-modal" class="hidden fixed inset-0 z-40 modal-backdrop flex items-center justify-center p-4 animate-fade-in">
+    <div class="w-full max-w-sm bg-[var(--card)] border border-[var(--border)] rounded-2xl panel-shadow overflow-hidden">
+      <div class="p-4 border-b border-[var(--card-border)] flex items-center justify-between">
+        <div>
+          <h3 class="text-sm font-bold">Suara Navigasi Bahasa Melayu</h3>
+          <p class="text-[11px] text-[var(--muted-foreground)]">Audio TTS + sari kata langsung</p>
+        </div>
+        <button id="btn-close-voice" class="w-8 h-8 rounded-full hover:bg-[var(--foreground)]/10 flex items-center justify-center">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <div class="p-4 space-y-4 text-xs">
+        <!-- Enable/Mute -->
+        <div class="flex items-center justify-between">
+          <div>
+            <div class="font-semibold">Aktifkan Suara</div>
+            <div class="text-[var(--muted-foreground)]">Sebut arahan semasa navigasi</div>
+          </div>
+          <label class="relative inline-flex items-center cursor-pointer">
+            <input id="toggle-voice-enabled" type="checkbox" checked class="sr-only peer" />
+            <div class="w-10 h-5 bg-[var(--border)] rounded-full peer peer-checked:bg-emerald-500 after:content-[''] after:absolute after:top-0.5 after:left-0.5 after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:after:translate-x-5"></div>
+          </label>
+        </div>
+
+        <!-- Persona Choice -->
+        <div class="space-y-1.5">
+          <div class="font-semibold">Personaliti Suara</div>
+          <div class="grid grid-cols-2 gap-2">
+            <button data-persona="santai" class="persona-choice p-2.5 rounded-xl border border-[var(--border)] text-left transition">
+              <div class="font-bold">Santai KL 😎</div>
+              <div class="text-[11px] text-[var(--muted-foreground)] mt-0.5">"Weh, depan sikit masuk kanan tau!"</div>
+            </button>
+            <button data-persona="standard" class="persona-choice p-2.5 rounded-xl border border-[var(--border)] text-left transition">
+              <div class="font-bold">Standard BM 🎙️</div>
+              <div class="text-[11px] text-[var(--muted-foreground)] mt-0.5">"Dalam 200 meter, belok kanan."</div>
+            </button>
+          </div>
+        </div>
+
+        <!-- Speed Slider -->
+        <div class="space-y-1">
+          <div class="flex justify-between">
+            <span class="font-semibold">Kelajuan Sebutan</span>
+            <span id="voice-rate-val" class="font-mono text-[var(--muted-foreground)]">1.0x</span>
+          </div>
+          <input id="voice-rate-slider" type="range" min="0.8" max="1.3" step="0.05" value="1.0" class="w-full accent-[#f97316]" />
+        </div>
+
+        <!-- Detected TTS Voice -->
+        <div class="p-2.5 rounded-xl bg-[var(--background)] border border-[var(--card-border)] flex items-center justify-between gap-2">
+          <div class="min-w-0">
+            <div class="text-[10px] uppercase tracking-wide text-[var(--muted-foreground)] font-semibold">Enjin Suara</div>
+            <div id="detected-voice-name" class="truncate font-medium">Mengesan suara Melayu...</div>
+          </div>
+          <button id="btn-test-voice" class="shrink-0 px-3 py-1.5 rounded-xl bg-[#f97316] hover:bg-[#ea580c] text-white font-semibold transition">Uji Suara</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- JALANJE 4.5★+ ROULETTE MODAL -->
+  <div id="jalanje-modal" class="hidden fixed inset-0 z-40 modal-backdrop flex items-end sm:items-center justify-center sm:p-4 animate-fade-in">
+    <div class="w-full sm:max-w-lg max-h-[90vh] bg-[var(--card)] border border-[var(--border)] rounded-t-3xl sm:rounded-3xl panel-shadow overflow-hidden flex flex-col">
+      <!-- Header -->
+      <div class="relative p-4 sm:p-5 bg-gradient-to-r from-[#f97316] to-[#ef4444] text-white flex items-start justify-between">
+        <div>
+          <div class="flex items-center gap-2">
+            <span class="text-xl font-black tracking-tight">Jalanje!</span>
+            <span class="px-2 py-0.5 rounded-full bg-white/20 text-[11px] font-bold">4.5★+ Roulette</span>
+          </div>
+          <p class="text-xs text-white/90 mt-0.5">Pilih kategori & biar kami pilih satu spot terbaik setiap kategori untuk trip spontan!</p>
+        </div>
+        <button id="btn-close-jalanje" class="w-8 h-8 rounded-full bg-white/20 hover:bg-white/30 flex items-center justify-center transition shrink-0">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+
+      <!-- Body -->
+      <div class="p-4 sm:p-5 overflow-y-auto space-y-4 text-xs flex-1">
+        <!-- Mode & Filter Controls -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <!-- Trip Mode -->
+          <div class="bg-[var(--background)] border border-[var(--card-border)] rounded-2xl p-1 flex gap-1">
+            <button data-jmode="per_category" class="jmode-btn flex-1 py-1.5 px-2 rounded-xl font-semibold transition text-[11px]">1 Per Kategori</button>
+            <button data-jmode="single" class="jmode-btn flex-1 py-1.5 px-2 rounded-xl font-semibold transition text-[11px]">Roulette Tunggal</button>
+          </div>
+          <!-- Rating Floor -->
+          <div class="bg-[var(--background)] border border-[var(--card-border)] rounded-2xl p-1 flex gap-1">
+            <button data-jrating="4.5" class="jrating-btn flex-1 py-1.5 px-2 rounded-xl font-semibold transition text-[11px]">4.5★+ Terbaik</button>
+            <button data-jrating="4.7" class="jrating-btn flex-1 py-1.5 px-2 rounded-xl font-semibold transition text-[11px]">4.7★+ Elite</button>
+          </div>
+        </div>
+
+        <!-- Mystery Mode Toggle -->
+        <div class="flex items-center justify-between px-3.5 py-2.5 rounded-2xl bg-[var(--background)] border border-[var(--card-border)]">
+          <div class="flex items-center gap-2.5">
+            <span class="text-base">🎭</span>
+            <div>
+              <div class="font-bold">Mod Misteri (Unscripted)</div>
+              <div class="text-[11px] text-[var(--muted-foreground)]">Sorok nama tempat — dedah bila sampai atau klik Dedah!</div>
+            </div>
+          </div>
+          <label class="relative inline-flex items-center cursor-pointer shrink-0">
+            <input id="toggle-mystery" type="checkbox" class="sr-only peer" />
+            <div class="w-10 h-5 bg-[var(--border)] rounded-full peer peer-checked:bg-[#f97316] after:content-[''] after:absolute after:top-0.5 after:left-0.5 after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:after:translate-x-5"></div>
+          </label>
+        </div>
+
+        <!-- Category Multi-Select Grid -->
+        <div>
+          <div class="flex items-center justify-between mb-2">
+            <span class="font-bold text-[11px] uppercase tracking-wide text-[var(--muted-foreground)]">Pilih Kategori</span>
+            <button id="btn-j-select-all" class="text-[11px] font-semibold text-[#f97316] hover:underline">Pilih Semua</button>
+          </div>
+          <div id="jalanje-cat-grid" class="grid grid-cols-2 sm:grid-cols-3 gap-2"></div>
+        </div>
+
+        <!-- Excluded note -->
+        <div class="text-[11px] text-[var(--muted-foreground)] flex items-center gap-1.5">
+          <span>ℹ️</span>
+          <span id="jalanje-pool-note">Hanya tempat 4.5★ ke atas dipilih (tempat bawah 4.5★ ditapis keluar automatik).</span>
+        </div>
+
+        <!-- Roulette Results Area -->
+        <div id="jalanje-results-wrap" class="hidden space-y-2.5 pt-2 border-t border-[var(--card-border)]">
+          <div class="flex items-center justify-between">
+            <span class="font-bold text-xs flex items-center gap-1.5">
+              <span>✨</span>
+              <span id="jalanje-result-title">Itinerari Jalanje Anda</span>
+            </span>
+            <span id="jalanje-result-summary" class="text-[11px] font-mono text-[var(--muted-foreground)]"></span>
+          </div>
+          <div id="jalanje-results-list" class="space-y-2"></div>
+        </div>
+      </div>
+
+      <!-- Footer Actions -->
+      <div class="p-4 border-t border-[var(--card-border)] bg-[var(--background)]/60 flex items-center gap-2.5">
+        <button id="btn-jalanje-spin" class="flex-1 py-3 px-4 rounded-2xl jalanje-btn font-bold text-sm flex items-center justify-center gap-2 transition cursor-pointer">
+          <span id="spin-btn-icon">🎲</span>
+          <span id="spin-btn-label">Pusing Jalanje!</span>
+        </button>
+        <button id="btn-jalanje-go" class="hidden flex-1 py-3 px-4 rounded-2xl bg-[#0f7a53] hover:bg-[#0b5d3f] text-white font-bold text-sm items-center justify-center gap-2 shadow transition cursor-pointer">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2L4.5 20.29l.71.71L12 18l6.79 3 .71-.71z"/></svg>
+          <span>Jom Jalanje!</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Arrival Toast -->
+  <div id="toast" class="hidden fixed top-20 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-full bg-[var(--foreground)] text-[var(--background)] text-xs font-semibold shadow-lg pointer-events-none animate-slide-up"></div>
+
+  <script>
+    (() => {
+      'use strict';
+
+      // ================================================================
+      // 1. CATEGORIES & KL CURATED DATA (28 spots >=4.5★, 3 spots <4.5★)
+      // ================================================================
+      const CATEGORIES = [
+        { id: 'entertainment', label: 'Hiburan', en: 'Entertainment', icon: '🎮', color: '#ea4335', grad: 'linear-gradient(135deg,#dc2626,#f97316)' },
+        { id: 'food', label: 'Makan & Cafe', en: 'Food & Cafe', icon: '🍜', color: '#f59e0b', grad: 'linear-gradient(135deg,#d97706,#f59e0b)' },
+        { id: 'nature', label: 'Alam & Taman', en: 'Nature & Parks', icon: '🌿', color: '#16a34a', grad: 'linear-gradient(135deg,#15803d,#22c55e)' },
+        { id: 'culture', label: 'Seni & Budaya', en: 'Arts & Culture', icon: '🎨', color: '#2563eb', grad: 'linear-gradient(135deg,#1d4ed8,#3b82f6)' },
+        { id: 'nightlife', label: 'Nightlife', en: 'Nightlife & Chill', icon: '🌙', color: '#db2777', grad: 'linear-gradient(135deg,#be185d,#ec4899)' },
+        { id: 'hidden', label: 'Hidden Gems', en: 'Hidden Gems', icon: '💎', color: '#0891b2', grad: 'linear-gradient(135deg,#0e7490,#06b6d4)' },
+      ];
+      const CAT_MAP = Object.fromEntries(CATEGORIES.map(c => [c.id, c]));
+
+      const POIS = [
+        // Entertainment (5 >= 4.5, 1 < 4.5)
+        { id: 'breakout', name: 'Breakout Escape Room', category: 'entertainment', rating: 4.8, reviews: 2140, price: 'RM 68', neighborhood: 'Brickfields', address: 'L4-09, NU Sentral, Jalan Tun Sambanthan, KL', hours: '10:00 – 22:00', vibe: 'Teambuilding & misteri', tags: ['Escape Room', 'Indoor', 'Mesti Cuba'], x: 478, y: 798, nearestNode: 'n_kl_sentral', highlights: 'Bilik teka-teki berperwatakan dengan prop realistik — sesuai untuk geng kawan atau date luar biasa.' },
+        { id: 'bomb_battle', name: 'Bomb Battle KL', category: 'entertainment', rating: 4.7, reviews: 1620, price: 'RM 89', neighborhood: 'Imbi', address: 'Lot 07-17, Berjaya Times Square, Jalan Imbi', hours: '10:00 – 22:00', vibe: 'Aksi & percikan cat', tags: ['Aksi', 'Berkumpulan', 'Seronok'], x: 1058, y: 720, nearestNode: 'n_imbi', highlights: 'Permainan arked sebenar dengan misi letupan cat berwarna-warni. Memang riuh dan tak membosankan!' },
+        { id: 'superpark', name: 'SuperPark Malaysia', category: 'entertainment', rating: 4.6, reviews: 3420, price: 'RM 65', neighborhood: 'KLCC', address: 'Unit 4-1, Avenue K, Jalan Ampang, KL', hours: '10:00 – 19:30', vibe: 'Aktif & mesra semua umur', tags: ['Sukan Indoor', 'Keluarga', 'Trampolin'], x: 1142, y: 405, nearestNode: 'n_klcc', highlights: 'Taman aktiviti indoor dari Finland dengan zipline, trampolin, dan gelanggang street basketball.' },
+        { id: 'var_live', name: 'VAR Live Malaysia', category: 'entertainment', rating: 4.7, reviews: 1290, price: 'RM 55', neighborhood: 'Bukit Bintang', address: 'L2-015, MyTOWN / Bukit Bintang Hub', hours: '11:00 – 22:00', vibe: 'VR imersif & futuristik', tags: ['VR', 'Arcade', 'Date Idea'], x: 985, y: 590, nearestNode: 'n_bukit_bintang', highlights: 'Pengalaman realiti maya berbilang pemain dengan kesan gegaran dan senjata interaktif.' },
+        { id: 'rollerwa', name: 'RollerWa+ Kuala Lumpur', category: 'entertainment', rating: 4.6, reviews: 980, price: 'RM 48', neighborhood: 'Chow Kit', address: 'Tingkat 3, Jalan Putra, Chow Kit, KL', hours: '11:00 – 22:00', vibe: 'Retro disco roller', tags: ['Skating', 'Retro', 'Estetik'], x: 805, y: 268, nearestNode: 'n_chow_kit', highlights: 'Gelanggang kasut roda bertema K-retro dengan lampu neon dan lagu rancak sepanjang malam.' },
+        { id: 'city_arcade', name: 'City Arcade Pudu', category: 'entertainment', rating: 4.1, reviews: 310, price: 'RM 20', neighborhood: 'Pudu', address: 'Jalan Pudu, 55100 Kuala Lumpur', hours: '11:00 – 21:00', vibe: 'Arked bajet klasik', tags: ['Bajet', 'Klasik'], x: 882, y: 775, nearestNode: 'n_pudu', highlights: 'Arked lama yang ringkas — sengaja bawah 4.5★ supaya tapisan Jalanje jelas kelihatan.' },
+
+        // Food & Cafe (5 >= 4.5, 1 < 4.5)
+        { id: 'vcr_cafe', name: 'VCR Cafe', category: 'food', rating: 4.6, reviews: 4510, price: 'RM 35', neighborhood: 'Pudu', address: '2, Jalan Galloway, Bukit Bintang, KL', hours: '08:30 – 20:00', vibe: 'Specialty coffee klasik', tags: ['Kopi', 'Brunch', 'Estetik'], x: 938, y: 735, nearestNode: 'n_pudu', highlights: 'Antara kafe gelombang ketiga paling ikonik di KL; wajib cuba French Toast dan flat white mereka.' },
+        { id: 'niko_neko', name: 'Niko Neko Matcha 2.0', category: 'food', rating: 4.7, reviews: 3890, price: 'RM 28', neighborhood: 'Chinatown', address: '181, Jalan Tun H S Lee, Chinatown, KL', hours: '11:00 – 18:00', vibe: 'Minimalis putih & matcha', tags: ['Matcha', 'Kafe', 'Instagram'], x: 648, y: 632, nearestNode: 'n_chinatown', highlights: 'Matcha premium Jepun dengan ruang dalaman minimalis serba putih yang menenangkan.' },
+        { id: 'wanjo', name: 'Nasi Lemak Wanjo', category: 'food', rating: 4.6, reviews: 8920, price: 'RM 12', neighborhood: 'Kampung Baru', address: '8, Jalan Raja Muda Musa, Kampung Baru, KL', hours: '06:30 – 00:00', vibe: 'Legenda malam KL', tags: ['Lokal', 'Nasi Lemak', 'Supper'], x: 968, y: 332, nearestNode: 'n_kg_baru', highlights: 'Sambal manis pedas ikonik dengan ayam goreng berempah panas dan paru rangup. Wajib singgah!' },
+        { id: 'jalan_alor', name: 'Jalan Alor Food Street', category: 'food', rating: 4.5, reviews: 16400, price: 'RM 25', neighborhood: 'Bukit Bintang', address: 'Jalan Alor, Bukit Bintang, 50200 KL', hours: '17:00 – 02:00', vibe: 'Meriah & street food', tags: ['Street Food', 'Malam', 'Ikonik'], x: 935, y: 625, nearestNode: 'n_bukit_bintang', highlights: 'Syurga makanan jalanan dari satay hingga kepak ayam panggang dengan suasana malam penuh warna.' },
+        { id: 'antipodean', name: 'Antipodean Bangsar', category: 'food', rating: 4.6, reviews: 2870, price: 'RM 38', neighborhood: 'Bangsar', address: '20, Jalan Telawi 2, Bangsar, KL', hours: '08:00 – 21:00', vibe: 'Sarapan gaya Kiwi', tags: ['Brunch', 'Kopi', 'Santai'], x: 222, y: 838, nearestNode: 'n_bangsar', highlights: 'Menu papan kapur yang penuh pilihan sarapan besar, roti bakar sourdough, dan kopi pekat.' },
+        { id: 'kopitiam_lama', name: 'Kopitiam Stesen Lama', category: 'food', rating: 4.2, reviews: 420, price: 'RM 10', neighborhood: 'Tun Perak', address: 'Jalan Tun Perak, 50050 KL', hours: '07:00 – 17:00', vibe: 'Kopitiam ringkas', tags: ['Bajet', 'Lama'], x: 695, y: 495, nearestNode: 'n_tun_perak', highlights: 'Kedai kopi ringkas — bawah 4.5★, ditapis keluar dalam mod Jalanje 4.5★+.' },
+
+        // Nature & Parks (5 >= 4.5)
+        { id: 'kl_forest_eco', name: 'KL Forest Eco Park', category: 'nature', rating: 4.6, reviews: 5120, price: 'RM 10', neighborhood: 'Bukit Nanas', address: 'Jalan Raja Chulan, Bukit Nanas, KL', hours: '08:00 – 17:30', vibe: 'Hutan hujan tengah bandar', tags: ['Canopy Walk', 'Alam', 'Foto'], x: 842, y: 492, nearestNode: 'n_raja_chulan', highlights: 'Titian kanopi gantung berlatarbelakangkan pencakar langit KLCC dan Menara KL!' },
+        { id: 'perdana', name: 'Perdana Botanical Gardens', category: 'nature', rating: 4.7, reviews: 11200, price: 'Percuma', neighborhood: 'Lake Gardens', address: 'Jalan Kebun Bunga, Tasik Perdana, KL', hours: '07:00 – 20:00', vibe: 'Taman tasik redup', tags: ['Piknik', 'Jogging', 'Percuma'], x: 378, y: 558, nearestNode: 'n_perdana', highlights: 'Taman warisan hijau seluas 91 hektar lengkap dengan taman orkid, tasik tenang, dan jambatan buluh.' },
+        { id: 'taman_tugu', name: 'Taman Tugu Forest Trail', category: 'nature', rating: 4.8, reviews: 3340, price: 'Percuma', neighborhood: 'Taman Tugu', address: 'Jalan Parlimen, Taman Tugu, KL', hours: '07:00 – 18:30', vibe: 'Hiking santai pagi', tags: ['Hiking', 'Udara Segar', 'Percuma'], x: 540, y: 248, nearestNode: 'n_taman_tugu', highlights: 'Denai hutan hujan terpelihara sepanjang 5km dengan penanda jelas — sesuai untuk healing pagi.' },
+        { id: 'klcc_park', name: 'KLCC Park & Lake Symphony', category: 'nature', rating: 4.8, reviews: 24800, price: 'Percuma', neighborhood: 'KLCC', address: 'Jalan Ampang, Pusat Bandar KL', hours: '06:00 – 22:00', vibe: 'Ikonik & pancutan air', tags: ['Twin Towers', 'Malam', 'Percuma'], x: 1152, y: 465, nearestNode: 'n_klcc', highlights: 'Trek jogging bergetah lembut dan pertunjukan air pancut berirama tepat di kaki Menara Berkembar Petronas.' },
+        { id: 'titiwangsa_park', name: 'Titiwangsa Lake Gardens', category: 'nature', rating: 4.6, reviews: 9850, price: 'Percuma', neighborhood: 'Titiwangsa', address: 'Jalan Tembeling, Titiwangsa, KL', hours: '06:30 – 22:00', vibe: 'Pemandangan skyline KL', tags: ['Sunset', 'Berbasikal', 'Percuma'], x: 922, y: 148, nearestNode: 'n_titiwangsa', highlights: 'Antara sudut paling lawa melihat matahari terbenam berlatarkan Menara KL dan KLCC.' },
+
+        // Arts & Culture (4 >= 4.5, 1 < 4.5)
+        { id: 'rexkl', name: 'REXKL', category: 'culture', rating: 4.7, reviews: 4650, price: 'Percuma', neighborhood: 'Chinatown', address: '80, Jalan Sultan, Chinatown, KL', hours: '08:30 – 22:00', vibe: 'Pawagam lama jadi hab seni', tags: ['Seni', 'Buku', 'Makan'], x: 742, y: 722, nearestNode: 'n_petaling_s', highlights: 'Bekas panggung wayang 1947 yang kini jadi hab kreatif dengan pameran digital, kedai buku dan makanan indie.' },
+        { id: 'kwai_chai_hong', name: 'Kwai Chai Hong', category: 'culture', rating: 4.6, reviews: 6780, price: 'Percuma', neighborhood: 'Petaling Street', address: 'Lorong Panggung, City Centre, KL', hours: '09:00 – 00:00', vibe: 'Lorong mural warisan', tags: ['Mural', 'Fotografi', 'Sejarah'], x: 645, y: 668, nearestNode: 'n_chinatown', highlights: 'Lorong nostalgia tahun 1960-an yang dipulihkan dengan mural interaktif dan lampu tanglung waktu malam.' },
+        { id: 'ilham_gallery', name: 'Ilham Gallery', category: 'culture', rating: 4.7, reviews: 1840, price: 'Percuma', neighborhood: 'Ampang Park', address: 'No 8, Jalan Binjai, KL', hours: '11:00 – 19:00', vibe: 'Seni kontemporari tenang', tags: ['Galeri', 'Moden', 'Percuma'], x: 1295, y: 365, nearestNode: 'n_ampang_park', highlights: 'Galeri seni kontemporari bertaraf antarabangsa dengan pameran kurasi segar dan kedai cenderamata artistik.' },
+        { id: 'islamic_arts', name: 'Islamic Arts Museum', category: 'culture', rating: 4.8, reviews: 8420, price: 'RM 20', neighborhood: 'Perdana', address: 'Jalan Lembah, Tasik Perdana, KL', hours: '09:30 – 18:00', vibe: 'Seni bina & kubah memukau', tags: ['Muzium', 'Sejarah', 'Wajib Pergi'], x: 428, y: 518, nearestNode: 'n_perdana', highlights: 'Koleksi seni Islam terbesar di Asia Tenggara dalam bangunan berkubah biru firus yang sangat fotogenik.' },
+        { id: 'galeri_lama', name: 'Galeri Muzium Lama', category: 'culture', rating: 4.2, reviews: 215, price: 'RM 5', neighborhood: 'Jalan Parlimen', address: 'Jalan Parlimen, KL', hours: '10:00 – 16:00', vibe: 'Pameran kecil lama', tags: ['Kecil', 'Sejarah'], x: 492, y: 412, nearestNode: 'n_parlimen_n', highlights: 'Galeri kecil — rating 4.2★, ditapis keluar secara automatik dalam Jalanje.' },
+
+        // Nightlife & Chill (5 >= 4.5)
+        { id: 'ps150', name: 'PS150 Cocktail Bar', category: 'nightlife', rating: 4.7, reviews: 1920, price: 'RM 55', neighborhood: 'Chinatown', address: '150, Jalan Petaling, Chinatown, KL', hours: '18:00 – 01:00', vibe: 'Speakeasy tersembunyi', tags: ['Speakeasy', 'Muzik', 'Vibe'], x: 690, y: 632, nearestNode: 'n_chinatown', highlights: 'Masuk melalui kedai mainan vintaj ke bar 3 zon yang meraikan sejarah koktel Asia Tenggara.' },
+        { id: 'heli_lounge', name: 'Heli Lounge Bar', category: 'nightlife', rating: 4.6, reviews: 5210, price: 'RM 60', neighborhood: 'Raja Chulan', address: 'Tkt 34, Menara KH, Jalan Sultan Ismail', hours: '17:00 – 00:00', vibe: 'Helipad 360° sunset', tags: ['Rooftop', 'Sunset', 'Ikonik'], x: 905, y: 516, nearestNode: 'n_raja_chulan', highlights: 'Landasan helikopter sebenar waktu siang yang bertukar jadi rooftop lounge pemandangan 360° bandaraya.' },
+        { id: 'concubine', name: 'Concubine KL', category: 'nightlife', rating: 4.6, reviews: 1640, price: 'RM 48', neighborhood: 'Petaling Street', address: 'Lot 2, Lorong Panggung, Chinatown, KL', hours: '17:00 – 01:00', vibe: 'Neon Chinatown chic', tags: ['Neon', 'Chill', 'DJ'], x: 702, y: 762, nearestNode: 'n_petaling_s', highlights: 'Dekorasi retro oriental moden dengan DJ set santai setiap hujung minggu.' },
+        { id: 'marinis_57', name: "Marini's on 57", category: 'nightlife', rating: 4.5, reviews: 3890, price: 'RM 95', neighborhood: 'KLCC', address: 'Aras 57, Menara 3 Petronas, KLCC', hours: '17:00 – 01:00', vibe: 'Mewah menghadap Twin Towers', tags: ['Sky Bar', 'Mewah', 'Date Night'], x: 1098, y: 446, nearestNode: 'n_klcc', highlights: 'Bar tertinggi bersebelahan Menara Berkembar dengan panorama lampu kota yang luar biasa.' },
+        { id: 'jao_tim', name: 'Jao Tim Jazz Lounge', category: 'nightlife', rating: 4.8, reviews: 1410, price: 'RM 45', neighborhood: 'Tun Perak', address: '61, Jalan Sultan, City Centre, KL', hours: '11:00 – 23:30', vibe: 'Jazz live dalam dewan lama', tags: ['Live Jazz', 'Klasik', 'Eksklusif'], x: 660, y: 532, nearestNode: 'n_tun_perak', highlights: 'Hotel abad lalu yang diubah menjadi pentas muzik jazz intim dengan akustik mengagumkan.' },
+
+        // Hidden Gems (5 >= 4.5)
+        { id: 'zhongshan', name: 'The Zhongshan Building', category: 'hidden', rating: 4.7, reviews: 1580, price: 'Percuma', neighborhood: 'Kampung Attap', address: '80, Jalan Rotan, Kampung Attap, KL', hours: '10:00 – 19:00', vibe: 'Hab indie & vinyl', tags: ['Indie', 'Vinyl', 'Kafe'], x: 562, y: 862, nearestNode: 'n_brickfields', highlights: 'Bangunan 1950-an yang dihuni kedai piring hitam, studio reka bentuk, galeri bebas, dan pastri artisan.' },
+        { id: 'rumah_tangsi', name: 'Rumah Tangsi', category: 'hidden', rating: 4.6, reviews: 1210, price: 'Percuma', neighborhood: 'Jalan Parlimen', address: '10, Jalan Tangsi, Tasik Perdana, KL', hours: '09:00 – 18:00', vibe: 'Mansion kuning warisan', tags: ['Warisan', 'Foto', 'Seni'], x: 452, y: 410, nearestNode: 'n_parlimen_n', highlights: 'Rumah agam bersejarah tahun 1903 yang sering menjadi lokasi pop-up market, pameran seni dan filem.' },
+        { id: 'titi_kayak', name: 'Titiwangsa Kayaking Spot', category: 'hidden', rating: 4.7, reviews: 640, price: 'RM 25', neighborhood: 'Titiwangsa', address: 'Jeti Tasik Titiwangsa, KL', hours: '07:30 – 18:30', vibe: 'Aktiviti air santai', tags: ['Kayak', 'Aktiviti', 'Unik'], x: 878, y: 185, nearestNode: 'n_titiwangsa', highlights: 'Berdayung santai di tengah tasik dengan latar belakang menara KL — hidden gem hujung minggu!' },
+        { id: 'pasar_karat', name: 'Pasar Karat Vintage', category: 'hidden', rating: 4.5, reviews: 1120, price: 'Percuma', neighborhood: 'Petaling Street', address: 'Lorong Petaling, City Centre, KL', hours: '06:00 – 11:00', vibe: 'Buruan barang antik', tags: ['Vintaj', 'Pagi', 'Unik'], x: 745, y: 765, nearestNode: 'n_petaling_s', highlights: 'Syurga pemburu kamera filem, kaset lama, syiling antik dan aksesori vintaj sejak subuh.' },
+        { id: 'bookxcess_rex', name: 'BookXcess REXKL Maze', category: 'hidden', rating: 4.8, reviews: 2950, price: 'Percuma', neighborhood: 'Chinatown', address: 'Aras 2, REXKL, Jalan Sultan, KL', hours: '10:00 – 22:00', vibe: 'Labirin rak buku epik', tags: ['Buku', 'Senibina', 'Rahsia'], x: 678, y: 676, nearestNode: 'n_chinatown', highlights: 'Kedai buku berkonsep labirin bertingkat dengan sudut tersembunyi di setiap tangga panggung wayang lama.' },
+      ];
+      const POI_MAP = Object.fromEntries(POIS.map(p => [p.id, p]));
+
+      // ================================================================
+      // 2. KUALA LUMPUR ROAD GRAPH (Guaranteed single connected component)
+      // ================================================================
+      const NODES = {
+        n_kuching_n:     { x: 620, y: 120, label: 'Bulatan Kuching' },
+        n_titiwangsa:    { x: 900, y: 160, label: 'Tasik Titiwangsa' },
+        n_taman_tugu:    { x: 560, y: 260, label: 'Taman Tugu' },
+        n_chow_kit:      { x: 830, y: 280, label: 'Chow Kit' },
+        n_tun_razak_n:   { x: 1070, y: 230, label: 'Jalan Tun Razak Utara' },
+        n_parlimen_n:    { x: 470, y: 390, label: 'Jalan Parlimen' },
+        n_kg_baru:       { x: 960, y: 355, label: 'Kampung Baru' },
+        n_dang_wangi:    { x: 835, y: 415, label: 'Dang Wangi' },
+        n_akleh_w:       { x: 1010, y: 415, label: 'Susur AKLEH' },
+        n_ampang_park:   { x: 1280, y: 345, label: 'Ampang Park' },
+        n_klcc:          { x: 1120, y: 425, label: 'KLCC' },
+        n_tun_razak_c:   { x: 1340, y: 470, label: 'Jalan Tun Razak' },
+        n_perdana:       { x: 390, y: 535, label: 'Tasik Perdana' },
+        n_tun_perak:     { x: 680, y: 515, label: 'Jalan Tun Perak' },
+        n_raja_chulan:   { x: 885, y: 535, label: 'Bukit Nanas' },
+        n_st_mary:       { x: 945, y: 465, label: 'Jalan Sultan Ismail' },
+        n_conlay:        { x: 1085, y: 540, label: 'Jalan Conlay' },
+        n_bukit_bintang: { x: 960, y: 610, label: 'Bukit Bintang' },
+        n_ampang_hilir:  { x: 1390, y: 620, label: 'Ampang Hilir' },
+        n_trx:           { x: 1185, y: 650, label: 'TRX' },
+        n_chinatown:     { x: 670, y: 650, label: 'Chinatown' },
+        n_petaling_s:    { x: 720, y: 745, label: 'Jalan Petaling' },
+        n_pudu:          { x: 910, y: 755, label: 'Pudu' },
+        n_imbi:          { x: 1045, y: 705, label: 'Jalan Imbi' },
+        n_kl_sentral:    { x: 455, y: 775, label: 'KL Sentral' },
+        n_brickfields:   { x: 540, y: 880, label: 'Brickfields' },
+        n_bangsar_n:     { x: 255, y: 690, label: 'Jalan Travers' },
+        n_bangsar:       { x: 240, y: 855, label: 'Bangsar' },
+        n_bangsar_s:     { x: 365, y: 965, label: 'Jalan Bangsar' },
+        n_pudu_s:        { x: 985, y: 895, label: 'Pudu Selatan' },
+        n_chan_sow_lin:  { x: 1165, y: 855, label: 'Chan Sow Lin' },
+        n_sungai_besi:   { x: 745, y: 965, label: 'Jalan Loke Yew' },
+      };
+
+      const EDGES = [
+        // Highway / Arterial (kind: 'hwy' | 'main' | 'local')
+        { a: 'n_kuching_n', b: 'n_taman_tugu', street: 'Jalan Kuching', kind: 'hwy' },
+        { a: 'n_kuching_n', b: 'n_titiwangsa', street: 'Jalan Tun Razak', kind: 'hwy' },
+        { a: 'n_titiwangsa', b: 'n_tun_razak_n', street: 'Jalan Tun Razak', kind: 'hwy' },
+        { a: 'n_titiwangsa', b: 'n_chow_kit', street: 'Jalan Pahang', kind: 'main' },
+        { a: 'n_tun_razak_n', b: 'n_ampang_park', street: 'Jalan Tun Razak', kind: 'hwy' },
+        { a: 'n_ampang_park', b: 'n_tun_razak_c', street: 'Jalan Tun Razak', kind: 'hwy' },
+        { a: 'n_tun_razak_c', b: 'n_ampang_hilir', street: 'Jalan Tun Razak', kind: 'hwy' },
+        { a: 'n_ampang_hilir', b: 'n_trx', street: 'Jalan Tun Razak', kind: 'hwy' },
+
+        { a: 'n_taman_tugu', b: 'n_chow_kit', street: 'Jalan Sultan Salahuddin', kind: 'main' },
+        { a: 'n_taman_tugu', b: 'n_parlimen_n', street: 'Jalan Parlimen', kind: 'main' },
+        { a: 'n_chow_kit', b: 'n_kg_baru', street: 'Jalan Raja Muda Musa', kind: 'local' },
+        { a: 'n_chow_kit', b: 'n_dang_wangi', street: 'Jalan Tuanku Abdul Rahman', kind: 'main' },
+        { a: 'n_kg_baru', b: 'n_tun_razak_n', street: 'Jalan Raja Muda Abdul Aziz', kind: 'main' },
+        { a: 'n_kg_baru', b: 'n_akleh_w', street: 'Lebuhraya AKLEH', kind: 'hwy' },
+        { a: 'n_akleh_w', b: 'n_klcc', street: 'Jalan Ampang', kind: 'hwy' },
+        { a: 'n_akleh_w', b: 'n_st_mary', street: 'Jalan Sultan Ismail', kind: 'main' },
+        { a: 'n_klcc', b: 'n_ampang_park', street: 'Jalan Ampang', kind: 'main' },
+        { a: 'n_klcc', b: 'n_tun_razak_c', street: 'Jalan Ampang', kind: 'main' },
+        { a: 'n_klcc', b: 'n_conlay', street: 'Jalan Pinang', kind: 'local' },
+
+        { a: 'n_parlimen_n', b: 'n_perdana', street: 'Jalan Parlimen', kind: 'main' },
+        { a: 'n_parlimen_n', b: 'n_tun_perak', street: 'Jalan Kinabalu', kind: 'hwy' },
+        { a: 'n_dang_wangi', b: 'n_akleh_w', street: 'Jalan Ampang', kind: 'main' },
+        { a: 'n_dang_wangi', b: 'n_tun_perak', street: 'Jalan Dang Wangi', kind: 'main' },
+        { a: 'n_dang_wangi', b: 'n_st_mary', street: 'Jalan Sultan Ismail', kind: 'main' },
+        { a: 'n_st_mary', b: 'n_raja_chulan', street: 'Jalan Sultan Ismail', kind: 'main' },
+        { a: 'n_st_mary', b: 'n_conlay', street: 'Jalan Raja Chulan', kind: 'main' },
+
+        { a: 'n_perdana', b: 'n_kl_sentral', street: 'Jalan Travers', kind: 'main' },
+        { a: 'n_perdana', b: 'n_bangsar_n', street: 'Jalan Damansara', kind: 'main' },
+        { a: 'n_perdana', b: 'n_tun_perak', street: 'Jalan Hishamuddin', kind: 'main' },
+
+        { a: 'n_tun_perak', b: 'n_raja_chulan', street: 'Jalan Raja Chulan', kind: 'main' },
+        { a: 'n_tun_perak', b: 'n_chinatown', street: 'Jalan Tun H S Lee', kind: 'local' },
+        { a: 'n_raja_chulan', b: 'n_bukit_bintang', street: 'Jalan Sultan Ismail', kind: 'main' },
+        { a: 'n_conlay', b: 'n_bukit_bintang', street: 'Jalan Bukit Bintang', kind: 'main' },
+        { a: 'n_conlay', b: 'n_trx', street: 'Jalan Conlay', kind: 'main' },
+        { a: 'n_conlay', b: 'n_ampang_hilir', street: 'Jalan Kia Peng', kind: 'local' },
+
+        { a: 'n_chinatown', b: 'n_bukit_bintang', street: 'Jalan Bukit Bintang', kind: 'main' },
+        { a: 'n_chinatown', b: 'n_petaling_s', street: 'Jalan Petaling', kind: 'local' },
+        { a: 'n_chinatown', b: 'n_kl_sentral', street: 'Jalan Syed Putra', kind: 'hwy' },
+        { a: 'n_petaling_s', b: 'n_pudu', street: 'Jalan Pudu', kind: 'main' },
+        { a: 'n_petaling_s', b: 'n_brickfields', street: 'Jalan Kampung Attap', kind: 'local' },
+        { a: 'n_bukit_bintang', b: 'n_imbi', street: 'Jalan Imbi', kind: 'main' },
+        { a: 'n_bukit_bintang', b: 'n_pudu', street: 'Jalan Pudu', kind: 'main' },
+        { a: 'n_imbi', b: 'n_trx', street: 'Jalan Imbi', kind: 'main' },
+        { a: 'n_imbi', b: 'n_pudu', street: 'Jalan Galloway', kind: 'local' },
+        { a: 'n_imbi', b: 'n_pudu_s', street: 'Jalan San Peng', kind: 'local' },
+
+        { a: 'n_kl_sentral', b: 'n_brickfields', street: 'Jalan Tun Sambanthan', kind: 'main' },
+        { a: 'n_kl_sentral', b: 'n_bangsar_n', street: 'Jalan Travers', kind: 'main' },
+        { a: 'n_bangsar_n', b: 'n_bangsar', street: 'Jalan Maarof', kind: 'main' },
+        { a: 'n_bangsar', b: 'n_bangsar_s', street: 'Jalan Bangsar', kind: 'main' },
+        { a: 'n_bangsar_s', b: 'n_brickfields', street: 'Jalan Syed Putra', kind: 'hwy' },
+        { a: 'n_brickfields', b: 'n_sungai_besi', street: 'Jalan Istana', kind: 'hwy' },
+        { a: 'n_sungai_besi', b: 'n_pudu_s', street: 'Jalan Loke Yew', kind: 'hwy' },
+        { a: 'n_pudu', b: 'n_pudu_s', street: 'Jalan Pudu', kind: 'main' },
+        { a: 'n_pudu_s', b: 'n_chan_sow_lin', street: 'Jalan Chan Sow Lin', kind: 'main' },
+        { a: 'n_trx', b: 'n_chan_sow_lin', street: 'Jalan Tun Razak', kind: 'hwy' },
+      ];
+
+      // Build adjacency list
+      const ADJ = {};
+      Object.keys(NODES).forEach(k => (ADJ[k] = []));
+      EDGES.forEach(e => {
+        const na = NODES[e.a], nb = NODES[e.b];
+        const dist = Math.hypot(nb.x - na.x, nb.y - na.y);
+        ADJ[e.a].push({ to: e.b, dist, street: e.street, kind: e.kind });
+        ADJ[e.b].push({ to: e.a, dist, street: e.street, kind: e.kind });
+      });
+
+      // Decorative KL Geography
+      const PARKS = [
+        { name: 'Taman Tugu', labelX: 518, labelY: 255, pts: [[450,200],[560,185],[610,250],[585,325],[470,320],[435,255]] },
+        { name: 'Tasik Titiwangsa', labelX: 905, labelY: 165, isLake: true, pts: [[845,120],[955,105],[1005,155],[985,220],[875,225],[825,175]] },
+        { name: 'Tasik Perdana', labelX: 390, labelY: 575, pts: [[280,455],[445,455],[480,565],[435,650],[310,635],[270,545]] },
+        { name: 'KL Forest Eco Park', labelX: 818, labelY: 492, pts: [[765,445],[865,450],[875,535],[785,540],[750,490]] },
+        { name: 'KLCC Park', labelX: 1152, labelY: 468, pts: [[1108,430],[1215,432],[1222,520],[1120,520]] },
+        { name: 'Padang Merbok', labelX: 530, labelY: 430, pts: [[500,400],[575,402],[578,465],[505,462]] },
+      ];
+
+      const RIVERS = [
+        // Sungai Klang
+        [[1480,380],[1350,415],[1180,390],[980,395],[830,405],[705,485],[610,565],[570,680],[500,775],[405,890],[320,1040],[250,1200]],
+        // Sungai Gombak joining at Masjid Jamek
+        [[780,0],[760,150],[735,280],[720,395],[705,485]],
+      ];
+
+      const NEIGHBORHOODS = [
+        { name: 'TITIWANGSA', x: 930, y: 110 },
+        { name: 'CHOW KIT', x: 820, y: 245 },
+        { name: 'KAMPUNG BARU', x: 990, y: 315 },
+        { name: 'KLCC', x: 1190, y: 388 },
+        { name: 'BUKIT BINTANG', x: 995, y: 585 },
+        { name: 'CHINATOWN', x: 645, y: 695 },
+        { name: 'PUDU', x: 925, y: 805 },
+        { name: 'BRICKFIELDS', x: 525, y: 925 },
+        { name: 'BANGSAR', x: 215, y: 785 },
+        { name: 'TRX', x: 1215, y: 685 },
+      ];
+
+      const TRANSIT_LINES = [
+        { color: '#ec4899', pts: [[160,920],[240,855],[455,775],[670,650],[680,515],[835,415],[1120,425],[1280,345],[1460,260]] }, // Kelana Jaya LRT
+        { color: '#10b981', pts: [[140,480],[390,535],[455,775],[670,650],[720,745],[960,610],[1185,650],[1460,720]] }, // MRT Kajang
+      ];
+
+      // Deterministic decorative city blocks
+      const BLOCKS = [];
+      (() => {
+        let s = 42;
+        const rand = () => { s = (s * 1664525 + 1013904223) % 4294967296; return s / 4294967296; };
+        for (let i = 0; i < 160; i++) {
+          const x = 140 + rand() * 1320;
+          const y = 90 + rand() * 980;
+          const w = 18 + rand() * 34;
+          const h = 14 + rand() * 28;
+          // Skip inside lakes/major parks
+          if (x > 260 && x < 480 && y > 445 && y < 650) continue;
+          if (x > 820 && x < 1010 && y > 100 && y < 230) continue;
+          if (x > 1105 && x < 1225 && y > 425 && y < 525) continue;
+          if (x > 435 && x < 610 && y > 180 && y < 325) continue;
+          BLOCKS.push({ x, y, w, h });
+        }
+      })();
+
+      // ================================================================
+      // 3. APP STATE
+      // ================================================================
+      const CURRENT_LOCATION = { id: '__current__', name: 'Lokasi Saya (KL Sentral)', x: 455, y: 775, nearestNode: 'n_kl_sentral' };
+      const WORLD_W = 1600, WORLD_H = 1200;
+      const METERS_PER_PX = 4.2; // realistic scale for central KL
+
+      const TRAVEL_MODES = {
+        car:     { label: 'Kereta', speedKmh: 34, icon: '🚗' },
+        moto:    { label: 'Motor', speedKmh: 42, icon: '🏍️' },
+        transit: { label: 'Tren', speedKmh: 28, icon: '🚆' },
+        walk:    { label: 'Jalan', speedKmh: 5, icon: '🚶' },
+      };
+
+      const state = {
+        camX: 830,
+        camY: 560,
+        zoom: 1.0,
+        minZoom: 0.55,
+        maxZoom: 2.6,
+        mapStyle: 'standard', // 'standard' | 'night' | 'terrain'
+        activeFilter: 'all',
+        selectedPoiId: null,
+        hoveredPoiId: null,
+        savedIds: new Set(JSON.parse(localStorage.getItem('jalanje_saved') || '["breakout","klcc_park","rexkl"]')),
+        travelMode: 'car',
+
+        // Routing state
+        originId: '__current__',
+        stopPoiIds: [], // ordered list of POI IDs (1 for single dir, N for Jalanje)
+        route: null, // { points: [{x,y,street}], totalPx, totalM, steps: [...], waypoints: [...] }
+
+        // Navigation simulation state
+        navActive: false,
+        navPaused: false,
+        navSpeedMult: 1,
+        navProgressPx: 0,
+        navLastStepIdx: -1,
+        navRevealedStopIdx: -1,
+        navArrowPos: { x: 455, y: 775, angle: 0 },
+        navIsMystery: false,
+
+        // Voice state
+        voiceEnabled: true,
+        voicePersona: 'santai', // 'santai' | 'standard'
+        voiceRate: 1.0,
+        selectedVoice: null,
+
+        // Jalanje roulette state
+        jSelectedCats: new Set(['entertainment', 'food', 'nature', 'hidden']),
+        jMode: 'per_category', // 'per_category' | 'single'
+        jMinRating: 4.5,
+        jMystery: false,
+        jSpinning: false,
+        jPicked: [], // [{ poi, revealed: boolean }]
+      };
+
+      // ================================================================
+      // 4. MALAY VOICE ENGINE (speechSynthesis + Web Audio Chime)
+      // ================================================================
+      let audioCtx = null;
+      function ensureAudio() {
+        if (!audioCtx && (window.AudioContext || window.webkitAudioContext)) {
+          audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        }
+        if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+      }
+
+      function playChime(type = 'nav') {
+        if (!state.voiceEnabled) return;
+        try {
+          ensureAudio();
+          if (!audioCtx) return;
+          const now = audioCtx.currentTime;
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          if (type === 'tick') {
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(520 + Math.random() * 140, now);
+            gain.gain.setValueAtTime(0.05, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.045);
+            osc.start(now); osc.stop(now + 0.05);
+          } else if (type === 'win') {
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(523, now);
+            osc.frequency.setValueAtTime(659, now + 0.09);
+            osc.frequency.setValueAtTime(784, now + 0.18);
+            gain.gain.setValueAtTime(0.11, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.42);
+            osc.start(now); osc.stop(now + 0.45);
+          } else if (type === 'arrive') {
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(587, now);
+            osc.frequency.setValueAtTime(880, now + 0.12);
+            gain.gain.setValueAtTime(0.1, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.38);
+            osc.start(now); osc.stop(now + 0.4);
+          } else {
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(660, now);
+            osc.frequency.exponentialRampToValueAtTime(880, now + 0.09);
+            gain.gain.setValueAtTime(0.055, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+            osc.start(now); osc.stop(now + 0.17);
+          }
+        } catch (_) {}
+      }
+
+      function detectMalayVoice() {
+        if (window.AndroidTTS && typeof window.AndroidTTS.getStatus === 'function') {
+          const el = document.getElementById('detected-voice-name');
+          if (el) el.textContent = window.AndroidTTS.getStatus();
+          return;
+        }
+        if (!('speechSynthesis' in window)) {
+          document.getElementById('detected-voice-name').textContent = 'TTS tidak disokong (guna sari kata)';
+          return;
+        }
+        const voices = window.speechSynthesis.getVoices();
+        if (!voices.length) return;
+        const msVoice =
+          voices.find(v => /ms[-_]MY/i.test(v.lang)) ||
+          voices.find(v => /^ms\b/i.test(v.lang)) ||
+          voices.find(v => /malay|melayu/i.test(v.name)) ||
+          voices.find(v => /id[-_]ID/i.test(v.lang)) ||
+          voices[0];
+        state.selectedVoice = msVoice || null;
+        const el = document.getElementById('detected-voice-name');
+        if (el) {
+          el.textContent = msVoice
+            ? `${msVoice.name} (${msVoice.lang})`
+            : 'Tiada suara dijumpai (sari kata aktif)';
+        }
+      }
+      if ('speechSynthesis' in window) {
+        detectMalayVoice();
+        window.speechSynthesis.onvoiceschanged = detectMalayVoice;
+      }
+
+      function speakMalay(text, chimeType = 'nav') {
+        const sub = document.getElementById('voice-subtitle-text');
+        const tag = document.getElementById('voice-persona-tag');
+        if (sub) sub.textContent = text;
+        if (tag) tag.textContent = state.voicePersona === 'santai' ? 'Santai KL' : 'Standard BM';
+
+        if (!state.voiceEnabled) return;
+        playChime(chimeType);
+        if (window.AndroidTTS && typeof window.AndroidTTS.speak === 'function') {
+          try {
+            window.AndroidTTS.speak(text, state.voiceRate, state.voicePersona === 'santai' ? 1.06 : 1.0);
+            return;
+          } catch (_) {}
+        }
+        if (!('speechSynthesis' in window)) return;
+        try {
+          window.speechSynthesis.cancel();
+          const u = new SpeechSynthesisUtterance(text);
+          u.lang = state.selectedVoice ? state.selectedVoice.lang : 'ms-MY';
+          if (state.selectedVoice) u.voice = state.selectedVoice;
+          u.rate = state.voiceRate;
+          u.pitch = state.voicePersona === 'santai' ? 1.06 : 1.0;
+          setTimeout(() => {
+            try { window.speechSynthesis.speak(u); } catch (_) {}
+          }, 90);
+        } catch (_) {}
+      }
+
+      function roundDist(m) {
+        if (m < 100) return `${Math.max(20, Math.round(m / 10) * 10)} meter`;
+        if (m < 1000) return `${Math.round(m / 50) * 50} meter`;
+        return `${(m / 1000).toFixed(1)} kilometer`;
+      }
+
+      function formatDistShort(m) {
+        if (m < 1000) return `${Math.max(10, Math.round(m / 10) * 10)} m`;
+        return `${(m / 1000).toFixed(1)} km`;
+      }
+
+      function buildMalayPhrase(step, persona = state.voicePersona) {
+        const d = roundDist(step.distM);
+        const st = step.street || 'jalan utama';
+        const name = step.label || 'destinasi anda';
+
+        if (persona === 'santai') {
+          switch (step.type) {
+            case 'start': return `Jom gerak! Kita mula ke ${name} melalui ${st}. Santai-santai je!`;
+            case 'straight': return `Terus je kat ${st} dalam ${d} tau.`;
+            case 'left': return `Weh, depan sikit dalam ${d}, belok kiri masuk ${st}.`;
+            case 'slight-left': return `Jaga-jaga, ke kiri sikit kat ${st} lepas ${d}.`;
+            case 'right': return `Depan lagi ${d}, masuk kanan kat ${st} tau!`;
+            case 'slight-right': return `Ke kanan sikit arah ${st} lepas ${d}.`;
+            case 'waypoint': return `Cantik! Kita dah sampai perhentian ${name}! Lepak kejap, lepas ni sambung lagi.`;
+            case 'arrive': return `Sampai dah kat ${name}! Jom turun, memang padu tempat ni!`;
+            default: return `Teruskan perjalanan kat ${st}.`;
+          }
+        }
+        // Standard BM
+        switch (step.type) {
+          case 'start': return `Mulakan perjalanan ke ${name} melalui ${st}.`;
+          case 'straight': return `Terus ke hadapan di ${st} sejauh ${d}.`;
+          case 'left': return `Dalam ${d}, belok kiri ke ${st}.`;
+          case 'slight-left': return `Dalam ${d}, terus sedikit ke kiri menuju ${st}.`;
+          case 'right': return `Dalam ${d}, belok kanan ke ${st}.`;
+          case 'slight-right': return `Dalam ${d}, terus sedikit ke kanan menuju ${st}.`;
+          case 'waypoint': return `Anda telah tiba di perhentian ${name}. Perjalanan akan diteruskan.`;
+          case 'arrive': return `Anda telah tiba di destinasi anda, ${name}.`;
+          default: return `Teruskan perjalanan di ${st}.`;
+        }
+      }
+
+      // ================================================================
+      // 5. DIJKSTRA ROUTING & TURN-BY-TURN GENERATOR
+      // ================================================================
+      function dijkstra(startNode, endNode) {
+        if (startNode === endNode) return [{ node: startNode, street: '' }];
+        const dist = {}, prev = {}, prevStreet = {}, visited = new Set();
+        Object.keys(NODES).forEach(k => (dist[k] = Infinity));
+        dist[startNode] = 0;
+
+        while (true) {
+          let u = null, best = Infinity;
+          for (const k in dist) {
+            if (!visited.has(k) && dist[k] < best) { best = dist[k]; u = k; }
+          }
+          if (!u || u === endNode) break;
+          visited.add(u);
+          for (const edge of ADJ[u]) {
+            const alt = dist[u] + edge.dist;
+            if (alt < dist[edge.to]) {
+              dist[edge.to] = alt;
+              prev[edge.to] = u;
+              prevStreet[edge.to] = edge.street;
+            }
+          }
+        }
+        if (dist[endNode] === Infinity) return null;
+        const path = [];
+        let cur = endNode;
+        while (cur) {
+          path.unshift({ node: cur, street: prevStreet[cur] || '' });
+          cur = prev[cur];
+        }
+        return path;
+      }
+
+      function getTurnType(dx1, dy1, dx2, dy2) {
+        const a1 = Math.atan2(dy1, dx1);
+        const a2 = Math.atan2(dy2, dx2);
+        let diff = ((a2 - a1 + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
+        const deg = diff * 180 / Math.PI;
+        // In screen coords (+y is down), positive angle is clockwise (RIGHT turn)
+        if (Math.abs(deg) < 22) return 'straight';
+        if (deg >= 22 && deg < 55) return 'slight-right';
+        if (deg >= 55) return 'right';
+        if (deg <= -22 && deg > -55) return 'slight-left';
+        return 'left';
+      }
+
+      function getPointById(id) {
+        if (id === '__current__') return CURRENT_LOCATION;
+        return POI_MAP[id];
+      }
+
+      function computeMultiStopRoute(originId, stopIds, mysteryMode = false) {
+        const origin = getPointById(originId) || CURRENT_LOCATION;
+        if (!stopIds.length) return null;
+
+        const points = []; // { x, y, cumPx, street }
+        const steps = [];  // { type, street, distM, startPx, endPx, label, stopIdx }
+        let cumPx = 0;
+        let prevNode = origin.nearestNode;
+        let prevPt = { x: origin.x, y: origin.y };
+
+        points.push({ x: origin.x, y: origin.y, cumPx: 0, street: '' });
+
+        const pushPoint = (x, y, street) => {
+          const last = points[points.length - 1];
+          const d = Math.hypot(x - last.x, y - last.y);
+          if (d < 0.5) return;
+          cumPx += d;
+          points.push({ x, y, cumPx, street });
+        };
+
+        const firstStopObj = POI_MAP[stopIds[0]];
+        const firstLabel = mysteryMode ? 'Destinasi Misteri #1' : firstStopObj.name;
+
+        stopIds.forEach((sid, sIdx) => {
+          const dest = POI_MAP[sid];
+          if (!dest) return;
+          const displayLabel = mysteryMode ? `Destinasi Misteri #${sIdx + 1}` : dest.name;
+          const path = dijkstra(prevNode, dest.nearestNode);
+          if (!path) return;
+
+          // First connector to first node
+          const legStartPx = cumPx;
+          const legSegs = [];
+
+          for (let i = 0; i < path.length; i++) {
+            const n = NODES[path[i].node];
+            const prev = points[points.length - 1];
+            const segStreet = path[i].street || (i + 1 < path.length ? path[i + 1].street : 'Jalan Utama');
+            const segStart = cumPx;
+            const segDist = Math.hypot(n.x - prev.x, n.y - prev.y);
+            if (segDist > 1) {
+              pushPoint(n.x, n.y, segStreet);
+              legSegs.push({
+                x1: prev.x, y1: prev.y, x2: n.x, y2: n.y,
+                distPx: segDist, startPx: segStart, endPx: cumPx,
+                street: segStreet
+              });
+            }
+          }
+          // Connect nearestNode to exact POI coordinate
+          const last = points[points.length - 1];
+          const tailDist = Math.hypot(dest.x - last.x, dest.y - last.y);
+          const tailStreet = legSegs.length ? legSegs[legSegs.length - 1].street : 'Jalan Masuk';
+          if (tailDist > 1) {
+            const st = cumPx;
+            pushPoint(dest.x, dest.y, tailStreet);
+            legSegs.push({ x1: last.x, y1: last.y, x2: dest.x, y2: dest.y, distPx: tailDist, startPx: st, endPx: cumPx, street: tailStreet });
+          }
+
+          // Convert legSegs to merged turn steps
+          let prevVec = null;
+          let currentStep = null;
+
+          if (sIdx === 0 && legSegs.length) {
+            steps.push({
+              type: 'start',
+              street: legSegs[0].street,
+              distM: Math.round(legSegs[0].distPx * METERS_PER_PX),
+              startPx: legStartPx,
+              endPx: legSegs[0].endPx,
+              label: firstLabel,
+              stopIdx: 0
+            });
+          }
+
+          legSegs.forEach((seg, idx) => {
+            const dx = seg.x2 - seg.x1, dy = seg.y2 - seg.y1;
+            const turn = prevVec ? getTurnType(prevVec.dx, prevVec.dy, dx, dy) : 'straight';
+            if (currentStep && currentStep.street === seg.street && turn === 'straight') {
+              currentStep.endPx = seg.endPx;
+              currentStep.distM = Math.round((currentStep.endPx - currentStep.startPx) * METERS_PER_PX);
+            } else {
+              if (idx > 0) {
+                currentStep = {
+                  type: turn,
+                  street: seg.street,
+                  distM: Math.round(seg.distPx * METERS_PER_PX),
+                  startPx: seg.startPx,
+                  endPx: seg.endPx,
+                  label: displayLabel,
+                  stopIdx: sIdx
+                };
+                steps.push(currentStep);
+              } else {
+                currentStep = {
+                  type: 'straight',
+                  street: seg.street,
+                  distM: Math.round(seg.distPx * METERS_PER_PX),
+                  startPx: seg.startPx,
+                  endPx: seg.endPx,
+                  label: displayLabel,
+                  stopIdx: sIdx
+                };
+              }
+            }
+            prevVec = { dx, dy };
+          });
+
+          const isLast = sIdx === stopIds.length - 1;
+          steps.push({
+            type: isLast ? 'arrive' : 'waypoint',
+            street: dest.neighborhood,
+            distM: 0,
+            startPx: cumPx,
+            endPx: cumPx,
+            label: displayLabel,
+            stopIdx: sIdx,
+            poiId: dest.id
+          });
+
+          prevNode = dest.nearestNode;
+          prevPt = dest;
+        });
+
+        const uniqueStreets = [...new Set(steps.map(s => s.street).filter(Boolean))];
+        return {
+          points,
+          totalPx: cumPx,
+          totalM: Math.round(cumPx * METERS_PER_PX),
+          steps,
+          via: uniqueStreets.slice(0, 2).join(', '),
+          waypoints: stopIds.map((id, i) => ({
+            id,
+            x: POI_MAP[id].x,
+            y: POI_MAP[id].y,
+            order: i + 1,
+            label: mysteryMode ? `Misteri #${i + 1}` : POI_MAP[id].name
+          }))
+        };
+      }
+
+      // Nearest-neighbor ordering for multi-stop Jalanje trips
+      function orderStopsNearest(originId, poiList) {
+        const origin = getPointById(originId) || CURRENT_LOCATION;
+        const remaining = [...poiList];
+        const ordered = [];
+        let cur = origin;
+        while (remaining.length) {
+          let bestIdx = 0, bestDist = Infinity;
+          remaining.forEach((p, idx) => {
+            const d = Math.hypot(p.x - cur.x, p.y - cur.y);
+            if (d < bestDist) { bestDist = d; bestIdx = idx; }
+          });
+          const next = remaining.splice(bestIdx, 1)[0];
+          ordered.push(next);
+          cur = next;
+        }
+        return ordered;
+      }
+
+      // ================================================================
+      // 6. CANVAS MAP RENDERER
+      // ================================================================
+      const canvas = document.getElementById('map-canvas');
+      const ctx = canvas.getContext('2d');
+      let dpr = Math.min(window.devicePixelRatio || 1, 2);
+      let viewW = window.innerWidth, viewH = window.innerHeight;
+
+      function resizeCanvas() {
+        dpr = Math.min(window.devicePixelRatio || 1, 2);
+        viewW = window.innerWidth;
+        viewH = window.innerHeight;
+        canvas.width = Math.floor(viewW * dpr);
+        canvas.height = Math.floor(viewH * dpr);
+        draw();
+      }
+      window.addEventListener('resize', resizeCanvas);
+      window.addEventListener('themechange', draw);
+
+      function isDarkEffective() {
+        if (state.mapStyle === 'night') return true;
+        if (state.mapStyle === 'terrain') return false;
+        const root = document.documentElement;
+        if (root.classList.contains('dark')) return true;
+        if (root.classList.contains('light')) return false;
+        return window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+      }
+
+      function getPalette() {
+        if (state.mapStyle === 'terrain') {
+          return {
+            bg: '#ebe8dc', block: '#e1ddcf', park: '#c3e2b2', parkStroke: '#9ec989',
+            lake: '#9ad3f5', river: '#8acbf2', roadLocal: '#ffffff', roadMain: '#fff9e6',
+            roadHwy: '#fdd689', roadCasing: '#d3ccba', hwyCasing: '#d9a452',
+            label: '#475569', neighborhood: '#64748b', roadText: '#5c5346', transitAlpha: 0.35
+          };
+        }
+        if (isDarkEffective()) {
+          return {
+            bg: '#1c222d', block: '#242b38', park: '#1f3b2c', parkStroke: '#294f3a',
+            lake: '#1a3852', river: '#1e4261', roadLocal: '#2f3747', roadMain: '#3c4659',
+            roadHwy: '#5b4c2d', roadCasing: '#131720', hwyCasing: '#7a6335',
+            label: '#cbd5e1', neighborhood: '#7c8aa0', roadText: '#94a3b8', transitAlpha: 0.45
+          };
+        }
+        return {
+          bg: '#f2f1ec', block: '#e6e4dc', park: '#cbe8c3', parkStroke: '#a9d6a0',
+          lake: '#a8d5f2', river: '#9fd0f0', roadLocal: '#ffffff', roadMain: '#fff7d6',
+          roadHwy: '#fcd581', roadCasing: '#dad7cd', hwyCasing: '#e0a951',
+          label: '#334155', neighborhood: '#707b8c', roadText: '#555e6b', transitAlpha: 0.32
+        };
+      }
+
+      function worldToScreen(wx, wy) {
+        return {
+          x: (wx - state.camX) * state.zoom + viewW / 2,
+          y: (wy - state.camY) * state.zoom + viewH / 2
+        };
+      }
+      function screenToWorld(sx, sy) {
+        return {
+          x: (sx - viewW / 2) / state.zoom + state.camX,
+          y: (sy - viewH / 2) / state.zoom + state.camY
+        };
+      }
+
+      function drawPolygon(pts, fill, stroke, lineW = 1) {
+        ctx.beginPath();
+        pts.forEach(([x, y], i) => i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y));
+        ctx.closePath();
+        ctx.fillStyle = fill;
+        ctx.fill();
+        if (stroke) {
+          ctx.strokeStyle = stroke;
+          ctx.lineWidth = lineW;
+          ctx.stroke();
+        }
+      }
+
+      function drawPin(x, y, color, label, isSelected, isHovered, rating, isMysteryStop, orderNum) {
+        const s = isSelected ? 1.28 : isHovered ? 1.15 : 1.0;
+        const inv = 1 / Math.max(0.75, Math.min(1.3, state.zoom));
+        const scale = s * inv;
+
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.scale(scale, scale);
+
+        // Soft shadow
+        ctx.beginPath();
+        ctx.ellipse(0, 1, 7, 3, 0, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(0,0,0,0.22)';
+        ctx.fill();
+
+        // Teardrop Google-Maps style pin
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.bezierCurveTo(-9, -11, -12, -19, -12, -23);
+        ctx.arc(0, -23, 12, Math.PI, 0, false);
+        ctx.bezierCurveTo(12, -19, 9, -11, 0, 0);
+        ctx.closePath();
+        ctx.fillStyle = color;
+        ctx.fill();
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = '#ffffff';
+        ctx.stroke();
+
+        // Inner circle / order number
+        if (orderNum) {
+          ctx.fillStyle = '#ffffff';
+          ctx.font = 'bold 11px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(String(orderNum), 0, -23);
+        } else {
+          ctx.beginPath();
+          ctx.arc(0, -23, 4.5, 0, Math.PI * 2);
+          ctx.fillStyle = '#ffffff';
+          ctx.fill();
+        }
+
+        // Floating name + rating pill when hovered, selected, or zoomed in
+        const showLabel = isSelected || isHovered || orderNum || state.zoom >= 1.18;
+        if (showLabel) {
+          const text = isMysteryStop ? `Misteri #${orderNum}` : label;
+          const badge = isMysteryStop ? ` ${rating.toFixed(1)}★` : ` ${rating.toFixed(1)}★`;
+          ctx.font = isSelected ? 'bold 11px sans-serif' : '600 10.5px sans-serif';
+          const tw = ctx.measureText(text + badge).width;
+          const pw = tw + 14;
+          const ph = 20;
+          const py = -44;
+
+          ctx.fillStyle = isDarkEffective() ? 'rgba(20,25,35,0.92)' : 'rgba(255,255,255,0.95)';
+          ctx.strokeStyle = isSelected ? color : (isDarkEffective() ? 'rgba(255,255,255,0.18)' : 'rgba(0,0,0,0.12)');
+          ctx.lineWidth = isSelected ? 1.8 : 1;
+          roundRect(ctx, -pw / 2, py - ph / 2, pw, ph, 10);
+          ctx.fill();
+          ctx.stroke();
+
+          ctx.textAlign = 'left';
+          ctx.textBaseline = 'middle';
+          ctx.fillStyle = isDarkEffective() ? '#f1f5f9' : '#0f172a';
+          const nameW = ctx.measureText(text).width;
+          ctx.fillText(text, -tw / 2, py + 0.5);
+          ctx.fillStyle = rating >= 4.5 ? '#f59e0b' : '#94a3b8';
+          ctx.fillText(badge, -tw / 2 + nameW, py + 0.5);
+        }
+        ctx.restore();
+      }
+
+      function roundRect(c, x, y, w, h, r) {
+        c.beginPath();
+        c.moveTo(x + r, y);
+        c.arcTo(x + w, y, x + w, y + h, r);
+        c.arcTo(x + w, y + h, x, y + h, r);
+        c.arcTo(x, y + h, x, y, r);
+        c.arcTo(x, y, x + w, y, r);
+        c.closePath();
+      }
+
+      function draw() {
+        const pal = getPalette();
+        ctx.save();
+        ctx.scale(dpr, dpr);
+
+        // Background
+        ctx.fillStyle = pal.bg;
+        ctx.fillRect(0, 0, viewW, viewH);
+
+        // World transform
+        ctx.save();
+        ctx.translate(viewW / 2, viewH / 2);
+        ctx.scale(state.zoom, state.zoom);
+        ctx.translate(-state.camX, -state.camY);
+
+        // City blocks
+        ctx.fillStyle = pal.block;
+        for (const b of BLOCKS) {
+          roundRect(ctx, b.x, b.y, b.w, b.h, 3);
+          ctx.fill();
+        }
+
+        // Parks & Lakes
+        for (const pk of PARKS) {
+          drawPolygon(pk.pts, pk.isLake ? pal.lake : pal.park, pk.isLake ? pal.river : pal.parkStroke, 1.5);
+        }
+
+        // Rivers
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        for (const rv of RIVERS) {
+          ctx.beginPath();
+          rv.forEach(([x, y], i) => i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y));
+          ctx.strokeStyle = pal.river;
+          ctx.lineWidth = rv.length > 6 ? 18 : 11;
+          ctx.stroke();
+        }
+
+        // Decorative Transit Lines (subtle)
+        ctx.save();
+        ctx.globalAlpha = pal.transitAlpha;
+        ctx.setLineDash([8, 6]);
+        for (const tl of TRANSIT_LINES) {
+          ctx.beginPath();
+          tl.pts.forEach(([x, y], i) => i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y));
+          ctx.strokeStyle = tl.color;
+          ctx.lineWidth = 3;
+          ctx.stroke();
+        }
+        ctx.restore();
+
+        // Road Casing pass
+        for (const e of EDGES) {
+          const na = NODES[e.a], nb = NODES[e.b];
+          ctx.beginPath();
+          ctx.moveTo(na.x, na.y);
+          ctx.lineTo(nb.x, nb.y);
+          ctx.strokeStyle = e.kind === 'hwy' ? pal.hwyCasing : pal.roadCasing;
+          ctx.lineWidth = e.kind === 'hwy' ? 13 : e.kind === 'main' ? 10 : 6.5;
+          ctx.stroke();
+        }
+
+        // Road Fill pass
+        for (const e of EDGES) {
+          const na = NODES[e.a], nb = NODES[e.b];
+          ctx.beginPath();
+          ctx.moveTo(na.x, na.y);
+          ctx.lineTo(nb.x, nb.y);
+          ctx.strokeStyle = e.kind === 'hwy' ? pal.roadHwy : e.kind === 'main' ? pal.roadMain : pal.roadLocal;
+          ctx.lineWidth = e.kind === 'hwy' ? 9.5 : e.kind === 'main' ? 7 : 4.2;
+          ctx.stroke();
+        }
+
+        // Road Names
+        const drawnStreets = new Set();
+        ctx.font = '600 9.5px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        for (const e of EDGES) {
+          if (e.kind === 'local' && state.zoom < 1.05) continue;
+          if (drawnStreets.has(e.street)) continue;
+          drawnStreets.add(e.street);
+          const na = NODES[e.a], nb = NODES[e.b];
+          const mx = (na.x + nb.x) / 2, my = (na.y + nb.y) / 2;
+          let ang = Math.atan2(nb.y - na.y, nb.x - na.x);
+          if (ang > Math.PI / 2 || ang < -Math.PI / 2) ang += Math.PI;
+          ctx.save();
+          ctx.translate(mx, my);
+          ctx.rotate(ang);
+          ctx.lineWidth = 3;
+          ctx.strokeStyle = pal.bg;
+          ctx.strokeText(e.street, 0, 0);
+          ctx.fillStyle = pal.roadText;
+          ctx.fillText(e.street, 0, 0);
+          ctx.restore();
+        }
+
+        // Park Labels
+        ctx.font = 'italic 600 10.5px sans-serif';
+        ctx.fillStyle = isDarkEffective() ? '#7ecba0' : '#2d7a47';
+        for (const pk of PARKS) {
+          ctx.fillText(pk.name, pk.labelX, pk.labelY);
+        }
+
+        // Neighborhood Labels
+        ctx.font = '700 11px sans-serif';
+        ctx.fillStyle = pal.neighborhood;
+        ctx.save();
+        ctx.globalAlpha = 0.72;
+        for (const n of NEIGHBORHOODS) {
+          ctx.fillText(n.name, n.x, n.y);
+        }
+        ctx.restore();
+
+        // Active Route Polyline
+        if (state.route && state.route.points.length > 1) {
+          const pts = state.route.points;
+          // Dark casing
+          ctx.beginPath();
+          pts.forEach((p, i) => i === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y));
+          ctx.strokeStyle = '#1d4ed8';
+          ctx.lineWidth = 10;
+          ctx.stroke();
+          // Bright blue core
+          ctx.beginPath();
+          pts.forEach((p, i) => i === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y));
+          ctx.strokeStyle = '#3b82f6';
+          ctx.lineWidth = 6.5;
+          ctx.stroke();
+
+          // Completed portion during active navigation (subtle grey-blue)
+          if (state.navActive && state.navProgressPx > 0) {
+            ctx.beginPath();
+            ctx.moveTo(pts[0].x, pts[0].y);
+            for (let i = 1; i < pts.length; i++) {
+              if (pts[i].cumPx <= state.navProgressPx) {
+                ctx.lineTo(pts[i].x, pts[i].y);
+              } else {
+                const prev = pts[i - 1];
+                const t = (state.navProgressPx - prev.cumPx) / (pts[i].cumPx - prev.cumPx || 1);
+                ctx.lineTo(prev.x + (pts[i].x - prev.x) * t, prev.y + (pts[i].y - prev.y) * t);
+                break;
+              }
+            }
+            ctx.strokeStyle = '#94a3b8';
+            ctx.lineWidth = 6.5;
+            ctx.stroke();
+          }
+        }
+
+        // Current Location GPS Pulse Dot
+        if (!state.navActive) {
+          const t = Date.now() / 1000;
+          const pulse = 10 + ((t * 14) % 14);
+          const alpha = Math.max(0, 1 - (pulse - 10) / 14) * 0.45;
+          ctx.beginPath();
+          ctx.arc(CURRENT_LOCATION.x, CURRENT_LOCATION.y, pulse, 0, Math.PI * 2);
+          ctx.fillStyle = `rgba(37, 99, 235, ${alpha})`;
+          ctx.fill();
+
+          ctx.beginPath();
+          ctx.arc(CURRENT_LOCATION.x, CURRENT_LOCATION.y, 7.5, 0, Math.PI * 2);
+          ctx.fillStyle = '#2563eb';
+          ctx.fill();
+          ctx.lineWidth = 2.5;
+          ctx.strokeStyle = '#ffffff';
+          ctx.stroke();
+        }
+
+        // Visible POIs (draw non-selected first, hovered & selected on top)
+        const orderLookup = {};
+        if (state.route && state.route.waypoints) {
+          state.route.waypoints.forEach(w => (orderLookup[w.id] = w.order));
+        }
+        const visiblePois = POIS.filter(p => {
+          if (orderLookup[p.id] || p.id === state.selectedPoiId) return true;
+          if (state.activeFilter === 'all') return true;
+          if (state.activeFilter === 'top45') return p.rating >= 4.5;
+          return p.category === state.activeFilter;
+        });
+
+        visiblePois.sort((a, b) => {
+          const pa = (a.id === state.selectedPoiId ? 3 : a.id === state.hoveredPoiId ? 2 : orderLookup[a.id] ? 1 : 0);
+          const pb = (b.id === state.selectedPoiId ? 3 : b.id === state.hoveredPoiId ? 2 : orderLookup[b.id] ? 1 : 0);
+          return pa - pb;
+        });
+
+        for (const p of visiblePois) {
+          const cat = CAT_MAP[p.category];
+          const ord = orderLookup[p.id] || 0;
+          const isMysteryStop = state.navActive && state.navIsMystery && ord > 0 && (ord - 1) > state.navRevealedStopIdx;
+          drawPin(
+            p.x, p.y,
+            ord ? '#0f7a53' : cat.color,
+            p.name,
+            p.id === state.selectedPoiId,
+            p.id === state.hoveredPoiId,
+            p.rating,
+            isMysteryStop,
+            ord
+          );
+        }
+
+        // Active Navigation Chevron
+        if (state.navActive) {
+          const ap = state.navArrowPos;
+          ctx.save();
+          ctx.translate(ap.x, ap.y);
+          ctx.rotate(ap.angle);
+          ctx.beginPath();
+          ctx.arc(0, 0, 15, 0, Math.PI * 2);
+          ctx.fillStyle = 'rgba(37, 99, 235, 0.22)';
+          ctx.fill();
+          ctx.beginPath();
+          ctx.moveTo(11, 0);
+          ctx.lineTo(-9, -8);
+          ctx.lineTo(-5, 0);
+          ctx.lineTo(-9, 8);
+          ctx.closePath();
+          ctx.fillStyle = '#2563eb';
+          ctx.fill();
+          ctx.lineWidth = 2;
+          ctx.strokeStyle = '#ffffff';
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        ctx.restore(); // world transform
+        ctx.restore(); // dpr scale
+
+        // Update scale bar
+        const pxPer500m = (500 / METERS_PER_PX) * state.zoom;
+        const barEl = document.getElementById('scale-bar');
+        const lblEl = document.getElementById('scale-label');
+        if (barEl && lblEl) {
+          if (pxPer500m > 120) {
+            barEl.style.width = `${Math.round(pxPer500m / 2)}px`;
+            lblEl.textContent = '250 m';
+          } else {
+            barEl.style.width = `${Math.max(36, Math.round(pxPer500m))}px`;
+            lblEl.textContent = '500 m';
+          }
+        }
+      }
+
+      // Gentle GPS pulse animation loop when idle
+      let animReq = null;
+      let lastFrame = performance.now();
+      function loop(now) {
+        const dt = Math.min(0.1, (now - lastFrame) / 1000);
+        lastFrame = now;
+        if (state.navActive && !state.navPaused && state.route) {
+          stepNavigation(dt);
+        }
+        draw();
+        animReq = requestAnimationFrame(loop);
+      }
+      resizeCanvas();
+      animReq = requestAnimationFrame(loop);
+
+      // ================================================================
+      // 7. MAP PAN, ZOOM, & HIT TESTING
+      // ================================================================
+      let dragging = false, moved = false, dragStart = null, camStart = null;
+      let lastPinchDist = null;
+
+      function clampCam() {
+        state.camX = Math.max(80, Math.min(WORLD_W - 80, state.camX));
+        state.camY = Math.max(60, Math.min(WORLD_H - 60, state.camY));
+      }
+
+      function hitTestPoi(sx, sy) {
+        const orderLookup = {};
+        if (state.route && state.route.waypoints) state.route.waypoints.forEach(w => (orderLookup[w.id] = w.order));
+        const visible = POIS.filter(p =>
+          orderLookup[p.id] || p.id === state.selectedPoiId ||
+          state.activeFilter === 'all' ||
+          (state.activeFilter === 'top45' && p.rating >= 4.5) ||
+          p.category === state.activeFilter
+        );
+        let best = null, bestD = 26;
+        for (const p of visible) {
+          const sp = worldToScreen(p.x, p.y - 16);
+          const d = Math.hypot(sx - sp.x, sy - sp.y);
+          if (d < bestD) { bestD = d; best = p; }
+        }
+        return best;
+      }
+
+      canvas.addEventListener('pointerdown', e => {
+        dragging = true; moved = false;
+        dragStart = { x: e.clientX, y: e.clientY };
+        camStart = { x: state.camX, y: state.camY };
+        canvas.setPointerCapture(e.pointerId);
+      });
+
+      canvas.addEventListener('pointermove', e => {
+        if (dragging && dragStart) {
+          const dx = e.clientX - dragStart.x;
+          const dy = e.clientY - dragStart.y;
+          if (Math.hypot(dx, dy) > 4) moved = true;
+          if (moved) {
+            state.camX = camStart.x - dx / state.zoom;
+            state.camY = camStart.y - dy / state.zoom;
+            clampCam();
+          }
+          return;
+        }
+        const hit = hitTestPoi(e.clientX, e.clientY);
+        state.hoveredPoiId = hit ? hit.id : null;
+        canvas.style.cursor = hit ? 'pointer' : 'grab';
+      });
+
+      canvas.addEventListener('pointerup', e => {
+        if (!dragging) return;
+        dragging = false;
+        if (!moved) {
+          const hit = hitTestPoi(e.clientX, e.clientY);
+          if (hit) {
+            if (!state.navActive) openPlaceDrawer(hit.id);
+          } else if (!state.navActive) {
+            closePlaceDrawer();
+            document.getElementById('search-results').classList.add('hidden');
+            document.getElementById('layers-popover').classList.add('hidden');
+          }
+        }
+      });
+
+      canvas.addEventListener('wheel', e => {
+        e.preventDefault();
+        const factor = e.deltaY < 0 ? 1.14 : 0.88;
+        const before = screenToWorld(e.clientX, e.clientY);
+        state.zoom = Math.max(state.minZoom, Math.min(state.maxZoom, state.zoom * factor));
+        const after = screenToWorld(e.clientX, e.clientY);
+        state.camX += before.x - after.x;
+        state.camY += before.y - after.y;
+        clampCam();
+      }, { passive: false });
+
+      canvas.addEventListener('dblclick', e => {
+        const w = screenToWorld(e.clientX, e.clientY);
+        state.zoom = Math.min(state.maxZoom, state.zoom * 1.35);
+        state.camX = w.x;
+        state.camY = w.y;
+        clampCam();
+      });
+
+      // Touch pinch-zoom
+      canvas.addEventListener('touchmove', e => {
+        if (e.touches.length === 2) {
+          const d = Math.hypot(
+            e.touches[0].clientX - e.touches[1].clientX,
+            e.touches[0].clientY - e.touches[1].clientY
+          );
+          if (lastPinchDist) {
+            state.zoom = Math.max(state.minZoom, Math.min(state.maxZoom, state.zoom * (d / lastPinchDist)));
+          }
+          lastPinchDist = d;
+        }
+      }, { passive: true });
+      canvas.addEventListener('touchend', () => { lastPinchDist = null; });
+
+      function fitRouteInView(route) {
+        if (!route || !route.points.length) return;
+        let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+        for (const p of route.points) {
+          if (p.x < minX) minX = p.x;
+          if (p.x > maxX) maxX = p.x;
+          if (p.y < minY) minY = p.y;
+          if (p.y > maxY) maxY = p.y;
+        }
+        const pad = 120;
+        const zx = (viewW - pad * 2) / Math.max(120, maxX - minX);
+        const zy = (viewH - pad * 2) / Math.max(120, maxY - minY);
+        state.zoom = Math.max(state.minZoom, Math.min(1.6, Math.min(zx, zy)));
+        state.camX = (minX + maxX) / 2;
+        state.camY = (minY + maxY) / 2;
+        clampCam();
+      }
+
+      // ================================================================
+      // 8. LIVE TURN-BY-TURN NAVIGATION SIMULATION
+      // ================================================================
+      function maneuverSvg(type) {
+        switch (type) {
+          case 'left': return '<svg class="w-7 h-7" viewBox="0 0 24 24" fill="currentColor"><path d="M9 11l4-4-1.4-1.4L5.2 12l6.4 6.4L13 17l-4-4h10v-2H9z"/></svg>';
+          case 'slight-left': return '<svg class="w-7 h-7" viewBox="0 0 24 24" fill="currentColor"><path d="M11.7 5H6v5.7l2-2 5 5V20h2v-7.1l-5.6-5.6L11.7 5z"/></svg>';
+          case 'right': return '<svg class="w-7 h-7" viewBox="0 0 24 24" fill="currentColor"><path d="M15 11l-4-4 1.4-1.4L18.8 12l-6.4 6.4L11 17l4-4H5v-2h10z"/></svg>';
+          case 'slight-right': return '<svg class="w-7 h-7" viewBox="0 0 24 24" fill="currentColor"><path d="M12.3 5H18v5.7l-2-2-5 5V20H9v-7.1l5.6-5.6L12.3 5z"/></svg>';
+          case 'arrive':
+          case 'waypoint': return '<svg class="w-7 h-7" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5a2.5 2.5 0 010-5 2.5 2.5 0 010 5z"/></svg>';
+          default: return '<svg class="w-7 h-7" viewBox="0 0 24 24" fill="currentColor"><path d="M12 4l-6 6h4v10h4V10h4l-6-6z"/></svg>';
+        }
+      }
+
+      function getPosAtPx(px) {
+        const pts = state.route.points;
+        if (px <= 0) return { x: pts[0].x, y: pts[0].y, angle: Math.atan2(pts[1].y - pts[0].y, pts[1].x - pts[0].x) };
+        for (let i = 1; i < pts.length; i++) {
+          if (pts[i].cumPx >= px) {
+            const p0 = pts[i - 1], p1 = pts[i];
+            const t = (px - p0.cumPx) / (p1.cumPx - p0.cumPx || 1);
+            return {
+              x: p0.x + (p1.x - p0.x) * t,
+              y: p0.y + (p1.y - p0.y) * t,
+              angle: Math.atan2(p1.y - p0.y, p1.x - p0.x)
+            };
+          }
+        }
+        const last = pts[pts.length - 1];
+        const prev = pts[pts.length - 2] || last;
+        return { x: last.x, y: last.y, angle: Math.atan2(last.y - prev.y, last.x - prev.x) };
+      }
+
+      function updateNavUI() {
+        const r = state.route;
+        if (!r) return;
+        const pct = Math.min(100, (state.navProgressPx / (r.totalPx || 1)) * 100);
+        document.getElementById('nav-progress-bar').style.width = `${pct.toFixed(1)}%`;
+
+        const remainM = Math.max(0, (r.totalPx - state.navProgressPx) * METERS_PER_PX);
+        const speedKmh = TRAVEL_MODES[state.travelMode].speedKmh;
+        const etaMin = Math.max(1, Math.round((remainM / 1000) / speedKmh * 60));
+        document.getElementById('nav-eta-min').textContent = remainM < 25 ? 'Tiba!' : `${etaMin} min`;
+        document.getElementById('nav-total-km').textContent = formatDistShort(remainM);
+
+        // Find active step
+        let idx = r.steps.findIndex(s => s.endPx >= state.navProgressPx);
+        if (idx === -1) idx = r.steps.length - 1;
+        const step = r.steps[idx];
+        const nextStep = r.steps[idx + 1];
+
+        const distToEndM = Math.max(0, (step.endPx - state.navProgressPx) * METERS_PER_PX);
+        document.getElementById('nav-dist-step').textContent = step.type === 'arrive' || step.type === 'waypoint' ? 'Tiba!' : formatDistShort(distToEndM);
+        document.getElementById('nav-street-badge').textContent = step.street || '';
+        document.getElementById('nav-instruction').textContent = buildMalayPhrase(step);
+        document.getElementById('nav-maneuver-icon').innerHTML = maneuverSvg(step.type);
+        document.getElementById('nav-next-text').textContent = nextStep ? `${nextStep.street || nextStep.label}` : 'Destinasi terakhir';
+
+        const totalStops = r.waypoints.length;
+        const stopProgEl = document.getElementById('nav-stop-progress');
+        stopProgEl.textContent = totalStops > 1 ? `Stop ${Math.min(totalStops, (step.stopIdx || 0) + 1)}/${totalStops}` : '';
+        stopProgEl.classList.toggle('hidden', totalStops <= 1);
+
+        const activeWp = r.waypoints[step.stopIdx || 0];
+        document.getElementById('nav-dest-title').textContent = activeWp ? `Ke ${activeWp.label}` : '';
+
+        if (idx !== state.navLastStepIdx) {
+          state.navLastStepIdx = idx;
+          if (step.type === 'waypoint') {
+            if (state.navIsMystery && step.stopIdx > state.navRevealedStopIdx) {
+              state.navRevealedStopIdx = step.stopIdx;
+              const p = POI_MAP[step.poiId];
+              showToast(`🎉 Misteri didedahkan: ${p.name}!`);
+              speakMalay(`Tahniah! Destinasi misteri anda ialah ${p.name}! Jom lepak kejap!`, 'win');
+            } else {
+              speakMalay(buildMalayPhrase(step), 'arrive');
+            }
+          } else if (step.type === 'arrive') {
+            if (state.navIsMystery && step.stopIdx > state.navRevealedStopIdx) {
+              state.navRevealedStopIdx = step.stopIdx;
+              const p = POI_MAP[step.poiId];
+              showToast(`🎉 Sampai! Destinasi misteri: ${p.name}!`);
+              speakMalay(`Sampai dah! Kejutan — destinasi misteri kita ialah ${p.name}! Memang padu!`, 'win');
+            } else {
+              speakMalay(buildMalayPhrase(step), 'arrive');
+            }
+          } else {
+            speakMalay(buildMalayPhrase(step), 'nav');
+          }
+        }
+      }
+
+      function stepNavigation(dt) {
+        const pxPerSec = 42 * state.navSpeedMult;
+        state.navProgressPx += pxPerSec * dt;
+        if (state.navProgressPx >= state.route.totalPx) {
+          state.navProgressPx = state.route.totalPx;
+          state.navPaused = true;
+          updatePlayPauseIcon();
+        }
+        state.navArrowPos = getPosAtPx(state.navProgressPx);
+        // Smooth camera follow
+        state.camX += (state.navArrowPos.x - state.camX) * 0.12;
+        state.camY += (state.navArrowPos.y - state.camY) * 0.12;
+        updateNavUI();
+      }
+
+      function startNavigation(isMystery = false) {
+        if (!state.route) return;
+        state.navActive = true;
+        state.navPaused = false;
+        state.navProgressPx = 0;
+        state.navLastStepIdx = -1;
+        state.navRevealedStopIdx = -1;
+        state.navIsMystery = isMystery;
+        state.navArrowPos = getPosAtPx(0);
+        state.zoom = Math.max(1.25, state.zoom);
+        state.camX = state.navArrowPos.x;
+        state.camY = state.navArrowPos.y;
+
+        document.getElementById('top-search-ui').classList.add('hidden');
+        document.getElementById('top-right-controls').classList.add('hidden');
+        document.getElementById('place-drawer').classList.add('hidden');
+        document.getElementById('directions-panel').classList.add('hidden');
+        document.getElementById('jalanje-fab-wrap').classList.add('hidden');
+        document.getElementById('nav-banner').classList.remove('hidden');
+        document.getElementById('nav-bottom-bar').classList.remove('hidden');
+
+        updatePlayPauseIcon();
+        updateNavPersonaBtns();
+        updateNavUI();
+      }
+
+      function stopNavigation() {
+        state.navActive = false;
+        state.navPaused = false;
+        if (window.AndroidTTS && typeof window.AndroidTTS.stop === 'function') { try { window.AndroidTTS.stop(); } catch (_) {} } if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+        document.getElementById('nav-banner').classList.add('hidden');
+        document.getElementById('nav-bottom-bar').classList.add('hidden');
+        document.getElementById('top-search-ui').classList.remove('hidden');
+        document.getElementById('top-right-controls').classList.remove('hidden');
+        document.getElementById('jalanje-fab-wrap').classList.remove('hidden');
+        if (state.route) fitRouteInView(state.route);
+      }
+
+      function updatePlayPauseIcon() {
+        document.getElementById('icon-pause').classList.toggle('hidden', state.navPaused);
+        document.getElementById('icon-play').classList.toggle('hidden', !state.navPaused);
+      }
+
+      function updateNavPersonaBtns() {
+        document.querySelectorAll('.nav-persona-btn').forEach(btn => {
+          const active = btn.dataset.navPersona === state.voicePersona;
+          btn.className = active
+            ? 'nav-persona-btn px-2 py-0.5 rounded-full font-semibold bg-[#f97316] text-white transition'
+            : 'nav-persona-btn px-2 py-0.5 rounded-full font-medium bg-[var(--foreground)]/10 text-[var(--foreground)] transition';
+        });
+      }
+
+      // ================================================================
+      // 9. UI HELPERS & EVENT WIRING
+      // ================================================================
+      let toastTimer = null;
+      function showToast(msg) {
+        const t = document.getElementById('toast');
+        t.textContent = msg;
+        t.classList.remove('hidden');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => t.classList.add('hidden'), 2800);
+      }
+
+      function renderCategoryChips() {
+        const wrap = document.getElementById('category-chips');
+        const items = [
+          { id: 'all', label: 'Semua', icon: '🗺️' },
+          { id: 'top45', label: '4.5★+', icon: '⭐' },
+          ...CATEGORIES.map(c => ({ id: c.id, label: c.label, icon: c.icon }))
+        ];
+        wrap.innerHTML = items.map(it => {
+          const active = state.activeFilter === it.id;
+          return `<button data-cat="${it.id}" class="chip-shadow shrink-0 px-3 py-1.5 rounded-full text-xs font-medium border flex items-center gap-1.5 transition cursor-pointer ${
+            active
+              ? 'bg-[var(--foreground)] text-[var(--background)] border-[var(--foreground)]'
+              : 'glass-surface text-[var(--foreground)] border-[var(--border)] hover:border-[#f97316]'
+          }"><span>${it.icon}</span><span>${it.label}</span></button>`;
+        }).join('');
+        wrap.querySelectorAll('button').forEach(b => {
+          b.onclick = () => {
+            state.activeFilter = b.dataset.cat;
+            renderCategoryChips();
+          };
+        });
+      }
+
+      function openPlaceDrawer(poiId) {
+        const p = POI_MAP[poiId];
+        if (!p) return;
+        state.selectedPoiId = poiId;
+        const cat = CAT_MAP[p.category];
+        document.getElementById('directions-panel').classList.add('hidden');
+        document.getElementById('saved-drawer').classList.add('hidden');
+
+        document.getElementById('place-banner').style.background = cat.grad;
+        document.getElementById('place-cat-badge').textContent = `${cat.icon} ${cat.label}`;
+        document.getElementById('place-vibe-tag').textContent = p.vibe;
+        document.getElementById('place-price').textContent = p.price;
+        document.getElementById('place-name').textContent = p.name;
+        document.getElementById('place-rating').textContent = `★ ${p.rating.toFixed(1)}`;
+        document.getElementById('place-reviews').textContent = `(${p.reviews.toLocaleString()} ulasan)`;
+        document.getElementById('place-neighborhood').textContent = p.neighborhood;
+        document.getElementById('place-address').textContent = p.address;
+        document.getElementById('place-hours').textContent = p.hours;
+        document.getElementById('place-highlights').textContent = p.highlights;
+
+        const elig = document.getElementById('place-eligible-badge');
+        if (p.rating >= 4.5) {
+          elig.textContent = '✓ Layak untuk Jalanje 4.5★+';
+          elig.className = 'mt-1.5 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-500/15 text-emerald-600';
+        } else {
+          elig.textContent = '× Bawah 4.5★ (ditapis dalam Jalanje)';
+          elig.className = 'mt-1.5 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-[var(--foreground)]/10 text-[var(--muted-foreground)]';
+        }
+
+        document.getElementById('place-tags').innerHTML = p.tags.map(t =>
+          `<span class="px-2 py-0.5 rounded-full bg-[var(--foreground)]/10 text-[11px] font-medium">${t}</span>`
+        ).join('');
+
+        syncSaveButton(poiId);
+        document.getElementById('place-drawer').classList.remove('hidden');
+
+        // Smooth pan to POI
+        state.camX = p.x;
+        state.camY = p.y - 20;
+        if (state.zoom < 1.1) state.zoom = 1.15;
+        clampCam();
+      }
+
+      function closePlaceDrawer() {
+        document.getElementById('place-drawer').classList.add('hidden');
+        state.selectedPoiId = null;
+      }
+
+      function syncSaveButton(poiId) {
+        const saved = state.savedIds.has(poiId);
+        document.getElementById('icon-save-outline').classList.toggle('hidden', saved);
+        document.getElementById('icon-save-filled').classList.toggle('hidden', !saved);
+        document.getElementById('save-btn-label').textContent = saved ? 'Disimpan' : 'Simpan';
+        document.getElementById('saved-count').textContent = state.savedIds.size;
+      }
+
+      function populateDirSelects() {
+        const originSel = document.getElementById('dir-origin-select');
+        const destSel = document.getElementById('dir-dest-select');
+        const opts = `<option value="__current__">Lokasi Saya (KL Sentral)</option>` +
+          POIS.map(p => `<option value="${p.id}">${p.name} (${p.rating.toFixed(1)}★)</option>`).join('');
+        originSel.innerHTML = opts;
+        destSel.innerHTML = `<option value="">— Pilih destinasi —</option>` +
+          POIS.map(p => `<option value="${p.id}">${p.name} (${p.rating.toFixed(1)}★)</option>`).join('');
+        originSel.value = state.originId;
+        destSel.value = state.stopPoiIds.length === 1 ? state.stopPoiIds[0] : '';
+      }
+
+      function openDirectionsPanel(destId = null, multiIds = null, mystery = false) {
+        document.getElementById('place-drawer').classList.add('hidden');
+        document.getElementById('saved-drawer').classList.add('hidden');
+        if (multiIds && multiIds.length) {
+          state.stopPoiIds = [...multiIds];
+        } else if (destId) {
+          state.stopPoiIds = [destId];
+        }
+        state.navIsMystery = mystery;
+        populateDirSelects();
+        recalcAndRenderRoute(mystery);
+        document.getElementById('directions-panel').classList.remove('hidden');
+      }
+
+      function recalcAndRenderRoute(mystery = state.navIsMystery) {
+        // Highlight active travel mode
+        document.querySelectorAll('.mode-btn').forEach(b => {
+          const act = b.dataset.mode === state.travelMode;
+          b.className = act
+            ? 'mode-btn py-1.5 rounded-lg text-xs font-bold flex flex-col items-center gap-0.5 bg-[#2563eb] text-white transition'
+            : 'mode-btn py-1.5 rounded-lg text-xs font-medium flex flex-col items-center gap-0.5 hover:bg-[var(--foreground)]/10 transition';
+        });
+
+        const stopsList = document.getElementById('dir-stops-list');
+        const singleRow = document.getElementById('dir-single-dest-row');
+        const titleEl = document.getElementById('dir-panel-title');
+
+        if (state.stopPoiIds.length > 1) {
+          titleEl.textContent = `Itinerari Jalanje (${state.stopPoiIds.length} stop)`;
+          singleRow.classList.add('hidden');
+          stopsList.innerHTML = state.stopPoiIds.map((id, i) => {
+            const p = POI_MAP[id];
+            const cat = CAT_MAP[p.category];
+            const label = mystery ? `Destinasi Misteri #${i + 1} (${cat.label})` : p.name;
+            return `<div class="flex items-center gap-2 text-xs py-1 px-2 rounded-lg bg-[var(--background)] border border-[var(--card-border)]">
+              <span class="w-4 h-4 rounded-full bg-[#0f7a53] text-white text-[10px] font-bold flex items-center justify-center shrink-0">${i + 1}</span>
+              <span class="truncate flex-1 font-medium">${label}</span>
+              <span class="text-amber-500 font-semibold shrink-0">${p.rating.toFixed(1)}★</span>
+            </div>`;
+          }).join('');
+        } else {
+          titleEl.textContent = 'Arah & Navigasi';
+          singleRow.classList.remove('hidden');
+          stopsList.innerHTML = '';
+        }
+
+        const startBtn = document.getElementById('btn-start-nav');
+        if (!state.stopPoiIds.length) {
+          state.route = null;
+          document.getElementById('dir-eta').textContent = '— min';
+          document.getElementById('dir-distance').textContent = '— km';
+          document.getElementById('dir-via').textContent = 'Pilih destinasi untuk laluan';
+          document.getElementById('dir-steps-list').innerHTML = '';
+          startBtn.disabled = true;
+          return;
+        }
+
+        const route = computeMultiStopRoute(state.originId, state.stopPoiIds, mystery);
+        state.route = route;
+        if (!route) return;
+
+        const km = route.totalM / 1000;
+        const speed = TRAVEL_MODES[state.travelMode].speedKmh;
+        const eta = Math.max(2, Math.round((km / speed) * 60));
+        document.getElementById('dir-eta').textContent = `${eta} min`;
+        document.getElementById('dir-distance').textContent = `${km.toFixed(1)} km`;
+        document.getElementById('dir-via').textContent = `Melalui ${route.via}`;
+        startBtn.disabled = false;
+
+        document.getElementById('dir-steps-list').innerHTML = route.steps.map(s => `
+          <div class="flex items-start gap-2.5 p-2 rounded-xl bg-[var(--background)]/70 border border-[var(--card-border)]">
+            <div class="w-7 h-7 rounded-lg bg-[#0f7a53]/15 text-[#0f7a53] flex items-center justify-center shrink-0">
+              ${maneuverSvg(s.type).replace('w-7 h-7', 'w-4 h-4')}
+            </div>
+            <div class="min-w-0 flex-1">
+              <div class="font-medium leading-snug">${buildMalayPhrase(s)}</div>
+              <div class="text-[10px] text-[var(--muted-foreground)] mt-0.5">${s.distM > 0 ? formatDistShort(s.distM) + ' · ' : ''}${s.street || ''}</div>
+            </div>
+          </div>
+        `).join('');
+
+        fitRouteInView(route);
+      }
+
+      function renderSavedDrawer() {
+        const list = document.getElementById('saved-list');
+        const arr = [...state.savedIds].map(id => POI_MAP[id]).filter(Boolean);
+        document.getElementById('saved-count').textContent = arr.length;
+        if (!arr.length) {
+          list.innerHTML = '<p class="text-[var(--muted-foreground)] text-center py-4">Belum ada tempat disimpan.</p>';
+          return;
+        }
+        list.innerHTML = arr.map(p => {
+          const cat = CAT_MAP[p.category];
+          return `<button data-saved-id="${p.id}" class="w-full text-left p-2.5 rounded-xl bg-[var(--background)] border border-[var(--card-border)] hover:border-[#f97316] transition flex items-center gap-2.5">
+            <span class="text-lg">${cat.icon}</span>
+            <div class="min-w-0 flex-1">
+              <div class="font-bold truncate">${p.name}</div>
+              <div class="text-[11px] text-[var(--muted-foreground)]">${p.neighborhood} · <span class="text-amber-500 font-semibold">${p.rating.toFixed(1)}★</span></div>
+            </div>
+          </button>`;
+        }).join('');
+        list.querySelectorAll('button').forEach(b => {
+          b.onclick = () => {
+            document.getElementById('saved-drawer').classList.add('hidden');
+            openPlaceDrawer(b.dataset.savedId);
+          };
+        });
+      }
+
+      // Search input & autocomplete
+      const searchInput = document.getElementById('search-input');
+      const searchResults = document.getElementById('search-results');
+      const clearBtn = document.getElementById('btn-clear-search');
+
+      searchInput.addEventListener('input', () => {
+        const q = searchInput.value.trim().toLowerCase();
+        clearBtn.classList.toggle('hidden', !q);
+        clearBtn.classList.toggle('flex', !!q);
+        if (!q) { searchResults.classList.add('hidden'); return; }
+        const matches = POIS.filter(p => {
+          const cat = CAT_MAP[p.category];
+          return p.name.toLowerCase().includes(q) ||
+            p.neighborhood.toLowerCase().includes(q) ||
+            cat.label.toLowerCase().includes(q) ||
+            cat.en.toLowerCase().includes(q) ||
+            p.tags.some(t => t.toLowerCase().includes(q));
+        }).slice(0, 7);
+
+        if (!matches.length) {
+          searchResults.innerHTML = `<div class="p-3 text-xs text-[var(--muted-foreground)]">Tiada hasil untuk "${q}".</div>`;
+        } else {
+          searchResults.innerHTML = matches.map(p => {
+            const cat = CAT_MAP[p.category];
+            return `<button data-search-id="${p.id}" class="w-full text-left px-3 py-2.5 hover:bg-[var(--foreground)]/5 flex items-center gap-2.5 border-b border-[var(--card-border)] last:border-b-0 transition">
+              <span class="w-7 h-7 rounded-full flex items-center justify-center text-white text-xs shrink-0" style="background:${cat.color}">${cat.icon}</span>
+              <div class="min-w-0 flex-1">
+                <div class="text-xs font-bold truncate">${p.name}</div>
+                <div class="text-[11px] text-[var(--muted-foreground)] truncate">${cat.label} · ${p.neighborhood}</div>
+              </div>
+              <span class="text-xs font-semibold text-amber-500 shrink-0">${p.rating.toFixed(1)}★</span>
+            </button>`;
+          }).join('');
+          searchResults.querySelectorAll('button').forEach(b => {
+            b.onclick = () => {
+              searchResults.classList.add('hidden');
+              openPlaceDrawer(b.dataset.searchId);
+            };
+          });
+        }
+        searchResults.classList.remove('hidden');
+      });
+
+      clearBtn.onclick = () => {
+        searchInput.value = '';
+        clearBtn.classList.add('hidden');
+        searchResults.classList.add('hidden');
+      };
+
+      // Controls wiring
+      document.getElementById('btn-zoom-in').onclick = () => { state.zoom = Math.min(state.maxZoom, state.zoom * 1.25); };
+      document.getElementById('btn-zoom-out').onclick = () => { state.zoom = Math.max(state.minZoom, state.zoom * 0.8); };
+      document.getElementById('btn-recenter').onclick = () => {
+        state.camX = CURRENT_LOCATION.x;
+        state.camY = CURRENT_LOCATION.y;
+        state.zoom = 1.2;
+        showToast('Lokasi anda: KL Sentral');
+      };
+      document.getElementById('btn-layers').onclick = () => {
+        document.getElementById('layers-popover').classList.toggle('hidden');
+      };
+      document.querySelectorAll('.layer-btn').forEach(btn => {
+        btn.onclick = () => {
+          state.mapStyle = btn.dataset.style;
+          document.querySelectorAll('.layer-btn .layer-dot').forEach(d => d.className = 'layer-dot w-2 h-2 rounded-full bg-transparent');
+          btn.querySelector('.layer-dot').className = 'layer-dot w-2 h-2 rounded-full bg-[#2563eb]';
+          document.getElementById('layers-popover').classList.add('hidden');
+          draw();
+        };
+      });
+
+      document.getElementById('btn-close-place').onclick = closePlaceDrawer;
+      document.getElementById('btn-place-directions').onclick = () => {
+        if (state.selectedPoiId) openDirectionsPanel(state.selectedPoiId, null, false);
+      };
+      document.getElementById('btn-place-save').onclick = () => {
+        if (!state.selectedPoiId) return;
+        if (state.savedIds.has(state.selectedPoiId)) {
+          state.savedIds.delete(state.selectedPoiId);
+          showToast('Dibuang dari Simpanan');
+        } else {
+          state.savedIds.add(state.selectedPoiId);
+          showToast('Disimpan!');
+        }
+        localStorage.setItem('jalanje_saved', JSON.stringify([...state.savedIds]));
+        syncSaveButton(state.selectedPoiId);
+      };
+      document.getElementById('btn-place-jalanje-from').onclick = () => {
+        if (state.selectedPoiId) {
+          state.originId = state.selectedPoiId;
+          openJalanjeModal();
+          showToast(`Jalanje bermula dari ${POI_MAP[state.selectedPoiId].name}`);
+        }
+      };
+
+      document.getElementById('btn-open-directions').onclick = () => openDirectionsPanel();
+      document.getElementById('btn-close-directions').onclick = () => {
+        document.getElementById('directions-panel').classList.add('hidden');
+      };
+      document.getElementById('dir-origin-select').onchange = e => {
+        state.originId = e.target.value;
+        recalcAndRenderRoute();
+      };
+      document.getElementById('dir-dest-select').onchange = e => {
+        state.stopPoiIds = e.target.value ? [e.target.value] : [];
+        state.navIsMystery = false;
+        recalcAndRenderRoute(false);
+      };
+      document.querySelectorAll('.mode-btn').forEach(b => {
+        b.onclick = () => { state.travelMode = b.dataset.mode; recalcAndRenderRoute(); };
+      });
+      document.getElementById('btn-start-nav').onclick = () => startNavigation(state.navIsMystery);
+
+      // Saved drawer
+      document.getElementById('btn-saved-toggle').onclick = () => {
+        renderSavedDrawer();
+        document.getElementById('saved-drawer').classList.toggle('hidden');
+      };
+      document.getElementById('btn-close-saved').onclick = () => document.getElementById('saved-drawer').classList.add('hidden');
+
+      // Nav bar buttons
+      document.getElementById('btn-nav-exit').onclick = stopNavigation;
+      document.getElementById('btn-nav-playpause').onclick = () => {
+        if (state.navProgressPx >= state.route.totalPx) state.navProgressPx = 0;
+        state.navPaused = !state.navPaused;
+        updatePlayPauseIcon();
+      };
+      document.getElementById('btn-nav-speed').onclick = e => {
+        state.navSpeedMult = state.navSpeedMult === 1 ? 2 : state.navSpeedMult === 2 ? 4 : 1;
+        e.target.textContent = `${state.navSpeedMult}x`;
+      };
+      document.getElementById('btn-nav-skip').onclick = () => {
+        if (!state.route) return;
+        const nextIdx = Math.min(state.route.steps.length - 1, state.navLastStepIdx + 1);
+        state.navProgressPx = state.route.steps[nextIdx].startPx + 2;
+        state.navArrowPos = getPosAtPx(state.navProgressPx);
+        updateNavUI();
+      };
+      document.getElementById('btn-nav-mute').onclick = () => {
+        state.voiceEnabled = !state.voiceEnabled;
+        syncVoiceUI();
+        if (!state.voiceEnabled && 'speechSynthesis' in window) window.speechSynthesis.cancel();
+      };
+      document.getElementById('btn-nav-repeat-voice').onclick = () => {
+        if (!state.route) return;
+        const step = state.route.steps[Math.max(0, state.navLastStepIdx)];
+        speakMalay(buildMalayPhrase(step), 'nav');
+      };
+      document.querySelectorAll('.nav-persona-btn').forEach(btn => {
+        btn.onclick = () => {
+          state.voicePersona = btn.dataset.navPersona;
+          syncVoiceUI();
+          updateNavPersonaBtns();
+          if (state.route) {
+            const step = state.route.steps[Math.max(0, state.navLastStepIdx)];
+            speakMalay(buildMalayPhrase(step), 'nav');
+          }
+        };
+      });
+
+      // Voice settings modal
+      function syncVoiceUI() {
+        document.getElementById('voice-dot').className = state.voiceEnabled ? 'w-2 h-2 rounded-full bg-emerald-500' : 'w-2 h-2 rounded-full bg-red-500';
+        document.getElementById('voice-pill-label').textContent = state.voiceEnabled
+          ? `Suara: ${state.voicePersona === 'santai' ? 'Santai KL' : 'Standard BM'}`
+          : 'Suara: Bisu';
+        document.getElementById('toggle-voice-enabled').checked = state.voiceEnabled;
+        document.getElementById('icon-vol-on').classList.toggle('hidden', !state.voiceEnabled);
+        document.getElementById('icon-vol-off').classList.toggle('hidden', state.voiceEnabled);
+        document.getElementById('voice-persona-tag').textContent = state.voicePersona === 'santai' ? 'Santai KL' : 'Standard BM';
+        document.querySelectorAll('.persona-choice').forEach(b => {
+          const act = b.dataset.persona === state.voicePersona;
+          b.className = act
+            ? 'persona-choice p-2.5 rounded-xl border-2 border-[#f97316] bg-[#f97316]/10 text-left transition'
+            : 'persona-choice p-2.5 rounded-xl border border-[var(--border)] text-left hover:bg-[var(--foreground)]/5 transition';
+        });
+      }
+
+      document.getElementById('btn-voice-settings').onclick = () => {
+        detectMalayVoice();
+        syncVoiceUI();
+        document.getElementById('voice-modal').classList.remove('hidden');
+      };
+      document.getElementById('btn-mobile-voice').onclick = () => {
+        detectMalayVoice();
+        syncVoiceUI();
+        document.getElementById('voice-modal').classList.remove('hidden');
+      };
+      document.getElementById('btn-close-voice').onclick = () => document.getElementById('voice-modal').classList.add('hidden');
+      document.getElementById('toggle-voice-enabled').onchange = e => {
+        state.voiceEnabled = e.target.checked;
+        syncVoiceUI();
+      };
+      document.querySelectorAll('.persona-choice').forEach(b => {
+        b.onclick = () => { state.voicePersona = b.dataset.persona; syncVoiceUI(); };
+      });
+      document.getElementById('voice-rate-slider').oninput = e => {
+        state.voiceRate = parseFloat(e.target.value);
+        document.getElementById('voice-rate-val').textContent = `${state.voiceRate.toFixed(2)}x`;
+      };
+      document.getElementById('btn-test-voice').onclick = () => {
+        const sample = state.voicePersona === 'santai'
+          ? 'Helo! Ini suara Santai KL. Depan sikit dalam 200 meter belok kanan tau, jom Jalanje!'
+          : 'Selamat datang ke Jalanje Maps. Dalam 200 meter, belok kanan ke Jalan Bukit Bintang.';
+        speakMalay(sample, 'win');
+        showToast('Memainkan ujian suara Bahasa Melayu');
+      };
+
+      // ================================================================
+      // 10. JALANJE 4.5★+ UNSCRIPTED ROULETTE ENGINE
+      // ================================================================
+      function getEligibleForCategory(catId, minRating = state.jMinRating) {
+        return POIS.filter(p => p.category === catId && p.rating >= minRating);
+      }
+
+      function renderJalanjeModalControls() {
+        document.querySelectorAll('.jmode-btn').forEach(b => {
+          const act = b.dataset.jmode === state.jMode;
+          b.className = act
+            ? 'jmode-btn flex-1 py-1.5 px-2 rounded-xl font-bold transition text-[11px] bg-[#f97316] text-white'
+            : 'jmode-btn flex-1 py-1.5 px-2 rounded-xl font-medium transition text-[11px] text-[var(--muted-foreground)] hover:text-[var(--foreground)]';
+        });
+        document.querySelectorAll('.jrating-btn').forEach(b => {
+          const act = parseFloat(b.dataset.jrating) === state.jMinRating;
+          b.className = act
+            ? 'jrating-btn flex-1 py-1.5 px-2 rounded-xl font-bold transition text-[11px] bg-amber-500 text-white'
+            : 'jrating-btn flex-1 py-1.5 px-2 rounded-xl font-medium transition text-[11px] text-[var(--muted-foreground)] hover:text-[var(--foreground)]';
+        });
+        document.getElementById('toggle-mystery').checked = state.jMystery;
+
+        const grid = document.getElementById('jalanje-cat-grid');
+        grid.innerHTML = CATEGORIES.map(c => {
+          const count = getEligibleForCategory(c.id).length;
+          const active = state.jSelectedCats.has(c.id);
+          return `<button data-jcat="${c.id}" class="p-2.5 rounded-2xl border border-[var(--border)] bg-[var(--background)] text-left transition flex flex-col gap-1 cursor-pointer hover:border-[#f97316] ${active ? 'cat-card-active' : ''}">
+            <div class="flex items-center justify-between">
+              <span class="text-base">${c.icon}</span>
+              <span class="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded-full bg-[var(--foreground)]/10">${count} spot</span>
+            </div>
+            <div class="font-bold text-xs leading-tight">${c.label}</div>
+          </button>`;
+        }).join('');
+        grid.querySelectorAll('button').forEach(b => {
+          b.onclick = () => {
+            const id = b.dataset.jcat;
+            if (state.jSelectedCats.has(id)) state.jSelectedCats.delete(id);
+            else state.jSelectedCats.add(id);
+            renderJalanjeModalControls();
+          };
+        });
+
+        const excluded = POIS.filter(p => p.rating < state.jMinRating).length;
+        document.getElementById('jalanje-pool-note').textContent =
+          `Hanya tempat ${state.jMinRating.toFixed(1)}★+ dipilih (${excluded} tempat bawah ${state.jMinRating.toFixed(1)}★ ditapis keluar automatik).`;
+        document.getElementById('btn-j-select-all').textContent =
+          state.jSelectedCats.size === CATEGORIES.length ? 'Kosongkan' : 'Pilih Semua';
+      }
+
+      function renderJalanjeResults(isAnimating = false) {
+        const wrap = document.getElementById('jalanje-results-wrap');
+        const list = document.getElementById('jalanje-results-list');
+        const goBtn = document.getElementById('btn-jalanje-go');
+        const spinLabel = document.getElementById('spin-btn-label');
+
+        if (!state.jPicked.length) {
+          wrap.classList.add('hidden');
+          goBtn.classList.add('hidden');
+          goBtn.classList.remove('flex');
+          spinLabel.textContent = 'Pusing Jalanje!';
+          return;
+        }
+
+        wrap.classList.remove('hidden');
+        document.getElementById('jalanje-result-title').textContent =
+          state.jMode === 'single'
+            ? 'Destinasi Kejutan Anda'
+            : `Itinerari Spontan (${state.jPicked.length} Perhentian)`;
+
+        const routePreview = !isAnimating
+          ? computeMultiStopRoute(state.originId, state.jPicked.map(x => x.poi.id), state.jMystery)
+          : null;
+        document.getElementById('jalanje-result-summary').textContent = routePreview
+          ? `${(routePreview.totalM / 1000).toFixed(1)} km`
+          : 'Memusing...';
+
+        list.innerHTML = state.jPicked.map((item, idx) => {
+          const p = item.poi;
+          const cat = CAT_MAP[p.category];
+          const hidden = state.jMystery && !item.revealed && !isAnimating;
+          return `<div class="p-3 rounded-2xl bg-[var(--background)] border border-[var(--border)] flex items-center gap-3 ${isAnimating ? 'animate-reel' : ''}">
+            <div class="w-8 h-8 rounded-full flex items-center justify-center text-white font-bold text-xs shrink-0" style="background:${cat.color}">
+              ${isAnimating ? '🎲' : (idx + 1)}
+            </div>
+            <div class="min-w-0 flex-1">
+              <div class="flex items-center gap-1.5">
+                <span class="font-bold text-xs truncate">${hidden ? `Destinasi Misteri #${idx + 1}` : p.name}</span>
+                <span class="text-amber-500 font-bold text-[11px] shrink-0">★ ${p.rating.toFixed(1)}</span>
+              </div>
+              <div class="text-[11px] text-[var(--muted-foreground)] truncate">
+                ${cat.icon} ${cat.label} · ${hidden ? `Klu: "${p.vibe}"` : p.neighborhood}
+              </div>
+            </div>
+            ${!isAnimating ? `
+              <div class="flex items-center gap-1 shrink-0">
+                ${hidden ? `<button data-reveal-idx="${idx}" class="px-2 py-1 rounded-lg bg-[#f97316]/15 text-[#f97316] text-[10px] font-bold hover:bg-[#f97316]/25">Dedah</button>` : ''}
+                <button data-reroll-idx="${idx}" class="w-7 h-7 rounded-lg bg-[var(--foreground)]/10 hover:bg-[var(--foreground)]/15 flex items-center justify-center text-xs" title="Pusing semula stop ini">🔄</button>
+              </div>
+            ` : ''}
+          </div>`;
+        }).join('');
+
+        if (!isAnimating) {
+          goBtn.classList.remove('hidden');
+          goBtn.classList.add('flex');
+          spinLabel.textContent = 'Pusing Semua';
+
+          list.querySelectorAll('[data-reveal-idx]').forEach(b => {
+            b.onclick = () => {
+              const i = parseInt(b.dataset.revealIdx, 10);
+              state.jPicked[i].revealed = true;
+              playChime('nav');
+              renderJalanjeResults(false);
+            };
+          });
+          list.querySelectorAll('[data-reroll-idx]').forEach(b => {
+            b.onclick = () => {
+              const i = parseInt(b.dataset.rerollIdx, 10);
+              const curPoi = state.jPicked[i].poi;
+              const pool = state.jMode === 'single'
+                ? [...state.jSelectedCats].flatMap(c => getEligibleForCategory(c))
+                : getEligibleForCategory(curPoi.category);
+              const alt = pool.filter(x => x.id !== curPoi.id);
+              const next = (alt.length ? alt : pool)[Math.floor(Math.random() * (alt.length ? alt.length : pool.length))];
+              state.jPicked[i] = { poi: next, revealed: !state.jMystery };
+              playChime('win');
+              renderJalanjeResults(false);
+            };
+          });
+        }
+      }
+
+      function runJalanjeRoulette() {
+        if (state.jSpinning) return;
+        const cats = [...state.jSelectedCats].filter(c => getEligibleForCategory(c).length > 0);
+        if (!cats.length) {
+          showToast('Pilih sekurang-kurangnya satu kategori!');
+          return;
+        }
+        state.jSpinning = true;
+        document.getElementById('btn-jalanje-spin').disabled = true;
+        document.getElementById('btn-jalanje-go').classList.add('hidden');
+        document.getElementById('btn-jalanje-go').classList.remove('flex');
+        document.getElementById('spin-btn-label').textContent = 'Memusing...';
+
+        let ticks = 0;
+        const maxTicks = 12;
+        const interval = setInterval(() => {
+          ticks++;
+          playChime('tick');
+
+          let rawPicks = [];
+          if (state.jMode === 'single') {
+            const allPool = cats.flatMap(c => getEligibleForCategory(c));
+            rawPicks = [allPool[Math.floor(Math.random() * allPool.length)]];
+          } else {
+            rawPicks = cats.map(c => {
+              const pool = getEligibleForCategory(c);
+              return pool[Math.floor(Math.random() * pool.length)];
+            });
+          }
+
+          if (ticks < maxTicks) {
+            state.jPicked = rawPicks.map(p => ({ poi: p, revealed: true }));
+            renderJalanjeResults(true);
+          } else {
+            clearInterval(interval);
+            const ordered = orderStopsNearest(state.originId, rawPicks);
+            state.jPicked = ordered.map(p => ({ poi: p, revealed: !state.jMystery }));
+            state.jSpinning = false;
+            document.getElementById('btn-jalanje-spin').disabled = false;
+            playChime('win');
+            renderJalanjeResults(false);
+          }
+        }, 105);
+      }
+
+      function openJalanjeModal() {
+        renderJalanjeModalControls();
+        renderJalanjeResults(false);
+        document.getElementById('jalanje-modal').classList.remove('hidden');
+      }
+
+      document.getElementById('btn-open-jalanje').onclick = openJalanjeModal;
+      document.getElementById('btn-close-jalanje').onclick = () => document.getElementById('jalanje-modal').classList.add('hidden');
+      document.getElementById('btn-j-select-all').onclick = () => {
+        if (state.jSelectedCats.size === CATEGORIES.length) state.jSelectedCats.clear();
+        else CATEGORIES.forEach(c => state.jSelectedCats.add(c.id));
+        renderJalanjeModalControls();
+      };
+      document.querySelectorAll('.jmode-btn').forEach(b => {
+        b.onclick = () => { state.jMode = b.dataset.jmode; state.jPicked = []; renderJalanjeModalControls(); renderJalanjeResults(false); };
+      });
+      document.querySelectorAll('.jrating-btn').forEach(b => {
+        b.onclick = () => { state.jMinRating = parseFloat(b.dataset.jrating); state.jPicked = []; renderJalanjeModalControls(); renderJalanjeResults(false); };
+      });
+      document.getElementById('toggle-mystery').onchange = e => {
+        state.jMystery = e.target.checked;
+        state.jPicked.forEach(item => (item.revealed = !state.jMystery));
+        renderJalanjeResults(false);
+      };
+      document.getElementById('btn-jalanje-spin').onclick = runJalanjeRoulette;
+      document.getElementById('btn-jalanje-go').onclick = () => {
+        if (!state.jPicked.length) return;
+        const stopIds = state.jPicked.map(x => x.poi.id);
+        const mystery = state.jMystery;
+        document.getElementById('jalanje-modal').classList.add('hidden');
+        state.stopPoiIds = stopIds;
+        state.route = computeMultiStopRoute(state.originId, stopIds, mystery);
+        state.navIsMystery = mystery;
+        if (state.route) {
+          const intro = state.voicePersona === 'santai'
+            ? `Gempak! Trip Jalanje ada ${stopIds.length} perhentian padu. Jom gerak sekarang!`
+            : `Itinerari Jalanje dengan ${stopIds.length} perhentian telah dijana. Memulakan navigasi.`;
+          startNavigation(mystery);
+          speakMalay(intro, 'win');
+        }
+      };
+
+
+      // Android hardware back button integration
+      window.handleAndroidBack = () => {
+        const jModal = document.getElementById('jalanje-modal');
+        if (jModal && !jModal.classList.contains('hidden')) { jModal.classList.add('hidden'); return 'handled'; }
+        const vModal = document.getElementById('voice-modal');
+        if (vModal && !vModal.classList.contains('hidden')) { vModal.classList.add('hidden'); return 'handled'; }
+        const sDrawer = document.getElementById('saved-drawer');
+        if (sDrawer && !sDrawer.classList.contains('hidden')) { sDrawer.classList.add('hidden'); return 'handled'; }
+        if (state.navActive) { stopNavigation(); return 'handled'; }
+        const dPanel = document.getElementById('directions-panel');
+        if (dPanel && !dPanel.classList.contains('hidden')) { dPanel.classList.add('hidden'); return 'handled'; }
+        const pDrawer = document.getElementById('place-drawer');
+        if (pDrawer && !pDrawer.classList.contains('hidden')) { closePlaceDrawer(); return 'handled'; }
+        return 'exit';
+      };
+
+      // Initial render
+      renderCategoryChips();
+      syncVoiceUI();
+      document.getElementById('saved-count').textContent = state.savedIds.size;
+      populateDirSelects();
+    })();
+  </script>
+</body>
+</html>
