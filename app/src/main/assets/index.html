@@ -18,9 +18,14 @@
   <script src="./vendor/maplibre-gl.js"></script>
   <style>
     :root {
-      --glass-bg: rgba(255, 255, 255, 0.80);
-      --glass-bg-strong: rgba(255, 255, 255, 0.93);
-      --glass-border: rgba(255, 255, 255, 0.68);
+      --glass-bg: rgba(255, 255, 255, 0.84);
+      --glass-bg-strong: rgba(255, 255, 255, 0.94);
+      --glass-border: rgba(255, 255, 255, 0.72);
+      --chip-bg: rgba(255, 255, 255, 0.92);
+      --chip-border: rgba(15, 23, 42, 0.08);
+      --chip-shadow: 0 2px 6px rgba(15, 23, 42, 0.10), 0 1px 2px rgba(15, 23, 42, 0.06);
+      --chip-active-bg: #111827;
+      --chip-active-ink: #ffffff;
       --surface: #f2f2f7;
       --surface-elev: #ffffff;
       --ink: #111827;
@@ -30,23 +35,26 @@
       --apple-green: #0c7c59;
       --jalanje-a: #ff6b2b;
       --jalanje-b: #ff2d55;
-      --shadow-float: 0 10px 30px rgba(0, 0, 0, 0.14), 0 2px 6px rgba(0, 0, 0, 0.06);
-      --shadow-sheet: 0 -10px 40px rgba(0, 0, 0, 0.16), 0 -1px 0 rgba(255, 255, 255, 0.5);
+      --shadow-float: 0 8px 22px rgba(0, 0, 0, 0.12), 0 1px 4px rgba(0, 0, 0, 0.06);
+      --shadow-sheet: 0 -10px 36px rgba(0, 0, 0, 0.14), 0 -1px 0 rgba(255, 255, 255, 0.5);
     }
-    @media (prefers-color-scheme: dark) {
-      :root {
-        --glass-bg: rgba(28, 28, 30, 0.78);
-        --glass-bg-strong: rgba(28, 28, 30, 0.93);
-        --glass-border: rgba(255, 255, 255, 0.14);
-        --surface: #000000;
-        --surface-elev: #1c1c1e;
-        --ink: #f5f5f7;
-        --ink-muted: #98989f;
-        --separator: rgba(235, 235, 245, 0.14);
-        --apple-blue: #0a84ff;
-        --shadow-float: 0 12px 34px rgba(0, 0, 0, 0.48), 0 2px 8px rgba(0, 0, 0, 0.30);
-        --shadow-sheet: 0 -12px 44px rgba(0, 0, 0, 0.62), 0 -1px 0 rgba(255, 255, 255, 0.10);
-      }
+    html[data-ui-theme="dark"] {
+      --glass-bg: rgba(26, 28, 34, 0.84);
+      --glass-bg-strong: rgba(24, 26, 32, 0.94);
+      --glass-border: rgba(255, 255, 255, 0.14);
+      --chip-bg: rgba(30, 32, 38, 0.92);
+      --chip-border: rgba(255, 255, 255, 0.14);
+      --chip-shadow: 0 2px 6px rgba(0, 0, 0, 0.28), 0 1px 2px rgba(0, 0, 0, 0.18);
+      --chip-active-bg: #f5f5f7;
+      --chip-active-ink: #111827;
+      --surface: #0b0c0f;
+      --surface-elev: #1c1d22;
+      --ink: #f5f5f7;
+      --ink-muted: #9aa0aa;
+      --separator: rgba(235, 235, 245, 0.14);
+      --apple-blue: #0a84ff;
+      --shadow-float: 0 8px 24px rgba(0, 0, 0, 0.36), 0 1px 4px rgba(0, 0, 0, 0.24);
+      --shadow-sheet: 0 -10px 38px rgba(0, 0, 0, 0.55), 0 -1px 0 rgba(255, 255, 255, 0.10);
     }
     * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
     html, body {
@@ -89,32 +97,47 @@
     .maplibregl-ctrl-bottom-right { z-index: 5 !important; }
     .maplibregl-ctrl-bottom-left { z-index: 5 !important; }
 
-    /* Chip strip smooth right-edge fade */
-    .chip-fade {
-      -webkit-mask-image: linear-gradient(to right, black 0%, black 90%, transparent 100%);
-      mask-image: linear-gradient(to right, black 0%, black 90%, transparent 100%);
-      padding-right: 24px;
+    /* Clean unclipped chip strip */
+    .chip-strip-wrap {
+      padding: 6px 24px 10px 12px;
+      margin: -6px -12px -10px -12px;
+      -webkit-mask-image: linear-gradient(to right, black 0%, black 92%, transparent 100%);
+      mask-image: linear-gradient(to right, black 0%, black 92%, transparent 100%);
+    }
+    .chip-pill {
+      background: var(--chip-bg);
+      color: var(--ink);
+      border: 0.75px solid var(--chip-border);
+      box-shadow: var(--chip-shadow);
+      backdrop-filter: blur(16px) saturate(180%);
+      -webkit-backdrop-filter: blur(16px) saturate(180%);
+    }
+    .chip-pill-active {
+      background: var(--chip-active-bg);
+      color: var(--chip-active-ink);
+      border: 0.75px solid transparent;
+      box-shadow: var(--chip-shadow);
     }
 
     /* Apple Liquid Glass */
     .glass {
       background: var(--glass-bg);
-      backdrop-filter: blur(28px) saturate(200%);
-      -webkit-backdrop-filter: blur(28px) saturate(200%);
-      border: 1px solid var(--glass-border);
-      box-shadow: var(--shadow-float), inset 0 1px 0 rgba(255,255,255,0.6);
+      backdrop-filter: blur(26px) saturate(190%);
+      -webkit-backdrop-filter: blur(26px) saturate(190%);
+      border: 0.75px solid var(--glass-border);
+      box-shadow: var(--shadow-float), inset 0 1px 0 rgba(255,255,255,0.45);
     }
     .glass-strong {
       background: var(--glass-bg-strong);
-      backdrop-filter: blur(34px) saturate(210%);
-      -webkit-backdrop-filter: blur(34px) saturate(210%);
-      border: 1px solid var(--glass-border);
-      box-shadow: var(--shadow-sheet), inset 0 1px 0 rgba(255,255,255,0.5);
+      backdrop-filter: blur(32px) saturate(200%);
+      -webkit-backdrop-filter: blur(32px) saturate(200%);
+      border: 0.75px solid var(--glass-border);
+      box-shadow: var(--shadow-sheet), inset 0 1px 0 rgba(255,255,255,0.4);
     }
     .jalanje-grad {
       background: linear-gradient(135deg, #ff7a2f 0%, #ff4742 52%, #e11d48 100%);
       color: #ffffff;
-      box-shadow: 0 10px 26px rgba(225, 29, 72, 0.36), inset 0 1px 0 rgba(255,255,255,0.35);
+      box-shadow: 0 8px 22px rgba(225, 29, 72, 0.34), inset 0 1px 0 rgba(255,255,255,0.32);
     }
     .sep-b { border-bottom: 0.5px solid var(--separator); }
     .sep-t { border-top: 0.5px solid var(--separator); }
@@ -207,12 +230,10 @@
       box-shadow: 0 2px 6px rgba(0,0,0,0.18);
       border: 0.5px solid rgba(0,0,0,0.08);
     }
-    @media (prefers-color-scheme: dark) {
-      .poi-label {
-        background: rgba(28, 28, 30, 0.92);
-        color: #f5f5f7;
-        border-color: rgba(255,255,255,0.14);
-      }
+    html[data-ui-theme="dark"] .poi-label {
+      background: rgba(28, 28, 30, 0.92);
+      color: #f5f5f7;
+      border-color: rgba(255,255,255,0.14);
     }
     .poi-marker.muted-label .poi-label { display: none; }
     .poi-marker.selected .poi-label,
@@ -317,10 +338,8 @@
       color: var(--ink-muted);
       background: transparent;
     }
-    @media (prefers-color-scheme: dark) {
-      .tab-active {
-        background: rgba(10, 132, 255, 0.22);
-      }
+    html[data-ui-theme="dark"] .tab-active {
+      background: rgba(10, 132, 255, 0.22);
     }
 
     @media (min-width: 720px) {
@@ -382,7 +401,7 @@
     </div>
 
     <!-- Scrollable Category Chips -->
-    <div id="chip-strip" class="chip-fade flex items-center gap-1.5 overflow-x-auto no-scrollbar pointer-events-auto max-w-full sm:max-w-[calc(100vw-40px)] pb-0.5"></div>
+    <div id="chip-strip" class="chip-strip-wrap flex items-center gap-1.5 overflow-x-auto no-scrollbar pointer-events-auto max-w-full sm:max-w-[calc(100vw-40px)]"></div>
   </header>
 
   <!-- RIGHT FLOATING APPLE MAP CONTROLS -->
@@ -1079,10 +1098,12 @@
         engine: 'libre', // 'libre' | 'google'
         gmapsKey: localStorage.getItem('jalanje_gmaps_key') || '',
         trafficOn: false,
-        mapStyle: 'liberty',
+        mapStyle: (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) ? 'dark' : 'liberty',
         is3D: false,
         activeChip: 'all',
         userPos: null,
+        gpsAccuracyM: null,
+        gpsRefineWatchId: null,
         gpsWatchId: null,
         selectedPlace: null,
         droppedMarker: null,
@@ -1094,6 +1115,7 @@
         gStopMarkers: [],
         gPolylines: [],
         gGpsMarker: null,
+        gGpsCircle: null,
         gNavPuck: null,
         gTrafficLayer: null,
         savedPlaces: JSON.parse(localStorage.getItem('jalanje_v2_saved') || 'null') || [
@@ -1161,9 +1183,20 @@
         return 'https://tiles.openfreemap.org/styles/liberty';
       }
 
+      function syncUiTheme(styleId = state.mapStyle) {
+        const dark = styleId === 'dark' || styleId === 'satellite';
+        document.documentElement.setAttribute('data-ui-theme', dark ? 'dark' : 'light');
+        document.querySelectorAll('.style-card').forEach(c => {
+          const act = c.dataset.style === styleId;
+          c.classList.toggle('ring-2', act);
+          c.classList.toggle('ring-[#007aff]', act);
+        });
+      }
+      syncUiTheme(state.mapStyle);
+
       const map = new maplibregl.Map({
         container: 'map',
-        style: getLibreStyleSpec('liberty'),
+        style: getLibreStyleSpec(state.mapStyle),
         center: DEFAULT_CENTER,
         zoom: 13.7,
         pitch: 0,
@@ -1187,6 +1220,11 @@
       let gStreetView = null;
 
       function ensureRouteLayers() {
+        if (!map.getSource('gps-accuracy-src')) {
+          map.addSource('gps-accuracy-src', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
+          map.addLayer({ id: 'gps-accuracy-fill', type: 'fill', source: 'gps-accuracy-src', paint: { 'fill-color': '#007aff', 'fill-opacity': 0.14 } });
+          map.addLayer({ id: 'gps-accuracy-stroke', type: 'line', source: 'gps-accuracy-src', paint: { 'line-color': '#007aff', 'line-opacity': 0.45, 'line-width': 1.5 } });
+        }
         if (map.getSource('route-alt-src')) return;
         map.addSource('route-alt-src', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
         map.addLayer({ id: 'route-alt-casing', type: 'line', source: 'route-alt-src', layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': '#475569', 'line-width': 9, 'line-opacity': 0.5 } });
@@ -1204,7 +1242,11 @@
         });
       }
 
-      map.on('style.load', () => { ensureRouteLayers(); if (state.routes.length && state.engine === 'libre') renderRouteOnMap(); });
+      map.on('style.load', () => {
+        ensureRouteLayers();
+        if (state.routes.length && state.engine === 'libre') renderRouteOnMap();
+        if (state.userPos && state.engine === 'libre') updateGpsMarker(state.userPos.lat, state.userPos.lng, state.gpsAccuracyM);
+      });
       map.on('rotate', updateCompass);
       map.on('pitch', updateCompass);
       map.on('zoom', () => {
@@ -1596,7 +1638,23 @@
       // ================================================================
       // 7. GPS LOCATION
       // ================================================================
-      function updateGpsMarker(lat, lng) {
+      // Build accurate GeoJSON circle polygon in meters around (lat, lng)
+      function makeAccuracyCircleGeoJson(lat, lng, radiusM) {
+        const steps = 48;
+        const r = Math.min(Math.max(radiusM || 15, 5), 2500);
+        const latRad = lat * Math.PI / 180;
+        const dLat = r / 111320;
+        const dLng = r / (111320 * Math.max(0.2, Math.cos(latRad)));
+        const ring = [];
+        for (let i = 0; i <= steps; i++) {
+          const ang = (i / steps) * Math.PI * 2;
+          ring.push([lng + Math.cos(ang) * dLng, lat + Math.sin(ang) * dLat]);
+        }
+        return { type: 'Feature', geometry: { type: 'Polygon', coordinates: [ring] } };
+      }
+
+      function updateGpsMarker(lat, lng, accuracyM = state.gpsAccuracyM) {
+        state.gpsAccuracyM = Number.isFinite(accuracyM) ? Math.round(accuracyM) : state.gpsAccuracyM;
         if (state.engine === 'google' && gmap) {
           if (!state.gGpsMarker) {
             state.gGpsMarker = new google.maps.Marker({
@@ -1604,6 +1662,17 @@
               icon: { path: google.maps.SymbolPath.CIRCLE, scale: 8, fillColor: '#007aff', fillOpacity: 1, strokeColor: '#ffffff', strokeWeight: 2.5 }
             });
           } else state.gGpsMarker.setPosition({ lat, lng });
+          if (state.gpsAccuracyM) {
+            if (!state.gGpsCircle) {
+              state.gGpsCircle = new google.maps.Circle({
+                map: gmap, center: { lat, lng }, radius: state.gpsAccuracyM,
+                fillColor: '#007aff', fillOpacity: 0.14, strokeColor: '#007aff', strokeOpacity: 0.45, strokeWeight: 1.5, clickable: false
+              });
+            } else {
+              state.gGpsCircle.setCenter({ lat, lng });
+              state.gGpsCircle.setRadius(state.gpsAccuracyM);
+            }
+          }
         } else {
           if (!gpsMarker) {
             const el = document.createElement('div');
@@ -1611,26 +1680,80 @@
             el.innerHTML = `<div class="gps-dot-pulse"></div><div class="gps-dot-core"></div>`;
             gpsMarker = new maplibregl.Marker({ element: el, anchor: 'center' }).setLngLat([lng, lat]).addTo(map);
           } else gpsMarker.setLngLat([lng, lat]);
+          const accSrc = map.getSource('gps-accuracy-src');
+          if (accSrc && state.gpsAccuracyM) {
+            accSrc.setData(makeAccuracyCircleGeoJson(lat, lng, state.gpsAccuracyM));
+          }
         }
       }
 
+      // Multi-sample high-accuracy GPS lock (refines out coarse cell-tower/Wi-Fi jumps)
       function locateUser(fly = true) {
         if (!navigator.geolocation) { showToast('GPS tidak disokong pada peranti ini'); return; }
-        showToast('Mengesan lokasi GPS...');
-        navigator.geolocation.getCurrentPosition(
+        if (state.gpsRefineWatchId != null) {
+          navigator.geolocation.clearWatch(state.gpsRefineWatchId);
+          state.gpsRefineWatchId = null;
+        }
+        showToast('Menala isyarat GPS tepat...');
+        let bestAcc = Infinity;
+        let firstFix = true;
+        const startedAt = Date.now();
+        let lockedToastShown = false;
+
+        state.gpsRefineWatchId = navigator.geolocation.watchPosition(
           (pos) => {
-            state.userPos = { lat: pos.coords.latitude, lng: pos.coords.longitude };
-            updateGpsMarker(state.userPos.lat, state.userPos.lng);
-            if (fly) flyToPoint(state.userPos.lat, state.userPos.lng, 15.6);
-            showToast('Lokasi GPS dikemas kini');
+            const { latitude: lat, longitude: lng, accuracy } = pos.coords;
+            const acc = Number.isFinite(accuracy) ? accuracy : 999;
+            const ageMs = Date.now() - startedAt;
+
+            // Accept reading if strictly more accurate, first fix, or newer after 6s settling
+            const shouldAccept = firstFix || acc <= bestAcc || (ageMs > 6000 && acc <= 45);
+            if (!shouldAccept) return;
+
+            const isFirst = firstFix;
+            firstFix = false;
+            bestAcc = Math.min(bestAcc, acc);
+            state.userPos = { lat, lng };
+            state.gpsAccuracyM = Math.round(acc);
+            updateGpsMarker(lat, lng, acc);
+
+            if (fly && (isFirst || acc <= 25)) {
+              const targetZoom = acc <= 25 ? 16.5 : acc <= 80 ? 15.5 : 14.3;
+              flyToPoint(lat, lng, targetZoom);
+            }
+
+            if (acc <= 18) {
+              if (!lockedToastShown) {
+                lockedToastShown = true;
+                showToast(`Lokasi tepat (±${Math.round(acc)} m)`);
+              }
+            } else if (isFirst) {
+              showToast(`Lokasi dikesan (±${Math.round(acc)} m) — menala...`);
+            }
+
+            // Keep refining for up to 14s until high accuracy achieved; keep gentle updates alive
+            if (ageMs > 14000 && acc <= 30 && !lockedToastShown) {
+              lockedToastShown = true;
+              showToast(`Lokasi dikunci (±${Math.round(acc)} m)`);
+            }
           },
-          () => {
-            showToast('Guna pusat KL (benarkan GPS untuk lokasi tepat)');
-            if (fly) flyToPoint(DEFAULT_CENTER[1], DEFAULT_CENTER[0], 13.8);
+          (err) => {
+            if (state.gpsRefineWatchId != null) {
+              navigator.geolocation.clearWatch(state.gpsRefineWatchId);
+              state.gpsRefineWatchId = null;
+            }
+            if (err && err.code === 1) {
+              showToast('Lokasi disekat — hidupkan Lokasi Tepat di Tetapan');
+            } else {
+              showToast('Isyarat GPS lemah — cuba di kawasan terbuka');
+            }
+            if (fly && !state.userPos) flyToPoint(DEFAULT_CENTER[1], DEFAULT_CENTER[0], 13.8);
           },
-          { enableHighAccuracy: true, timeout: 9000, maximumAge: 15000 }
+          { enableHighAccuracy: true, timeout: 25000, maximumAge: 0 }
         );
       }
+
+      window.onAndroidLocationPermissionGranted = () => locateUser(true);
 
       function getOriginCoords() {
         if (state.origin) return { lat: state.origin.lat, lng: state.origin.lng, name: state.origin.name };
@@ -2227,7 +2350,7 @@
         strip.innerHTML = all.map(c => {
           const act = state.activeChip === c.id;
           return `<button data-chip="${c.id}" class="shrink-0 px-3 py-1.5 rounded-full text-[12.5px] font-semibold flex items-center gap-1.5 transition active:scale-95 ${
-            act ? 'bg-[#111827] dark:bg-white text-white dark:text-[#111827] shadow-lg' : 'glass'
+            act ? 'chip-pill-active' : 'chip-pill'
           }">${svgIcon(c.icon, 'w-3.5 h-3.5')}<span>${c.label}</span></button>`;
         }).join('');
         strip.querySelectorAll('button').forEach(b => {
@@ -2625,11 +2748,11 @@
           state.mapStyle = card.dataset.style;
           if (state.engine === 'google') applyGoogleMapStyle(state.mapStyle);
           else map.setStyle(getLibreStyleSpec(state.mapStyle));
-          document.querySelectorAll('.style-card').forEach(c => { c.classList.toggle('ring-2', c === card); c.classList.toggle('ring-[#007aff]', c === card); });
+          syncUiTheme(state.mapStyle);
           document.getElementById('layers-sheet').classList.add('hidden');
         };
       });
-      document.querySelector('.style-card[data-style="liberty"]').classList.add('ring-2', 'ring-[#007aff]');
+      syncUiTheme(state.mapStyle);
 
       document.getElementById('btn-traffic-toggle').onclick = () => {
         if (state.engine !== 'google' || !gmap) {
@@ -2789,7 +2912,7 @@
         speakMalay(state.voicePersona === 'santai' ? `Trip Jalanje ada ${stops.length} stop padu. Jom gerak sekarang!` : `Itinerari Jalanje dengan ${stops.length} perhentian sedia. Memulakan navigasi.`, 'win');
       };
 
-      // Omkar CSV/JSON importer
+      // CSV/JSON importer (supports ProxyHatCom/google-maps-scraper & Omkar Cloud schemas)
       function mapScraperCategory(raw) {
         const s = String(raw || '').toLowerCase();
         if (/arcade|bowling|escape|karaoke|cinema|theme|amusement|entertainment|game|kart|vr|skating/.test(s)) return 'entertainment';
@@ -2815,19 +2938,35 @@
         return rows.slice(1).map(r => { const o = {}; headers.forEach((h, i) => o[h] = (r[i] || '').trim()); return o; });
       }
       function normalizeImportedRecord(r, idx) {
+        const d = r.details || {};
         const name = r.name || r.NAME || r.title || '';
         const lat = Number(r.latitude ?? r.lat ?? r.COORDINATES?.latitude ?? r.coordinates?.latitude);
         const lng = Number(r.longitude ?? r.lng ?? r.lon ?? r.COORDINATES?.longitude ?? r.coordinates?.longitude);
         if (!name || !Number.isFinite(lat) || !Number.isFinite(lng)) return null;
         const rating = Number(r.rating ?? r.RATING) || null;
-        const reviews = Number(String(r.reviews ?? r.REVIEWS ?? '0').replace(/[^\d]/g, '')) || 0;
+        const reviews = Number(String(r.reviews_count ?? r.reviews ?? r.REVIEWS ?? '0').replace(/[^\d]/g, '')) || 0;
         const rawCat = r.main_category || r.MAIN_CATEGORY || r.category || r.categories || '';
+        const hoursStr = r.open_state || r.workday_timing || r.WORKDAY_TIMING || (Array.isArray(d.hours) && d.hours[0] ? `${d.hours[0].day}: ${d.hours[0].hours}` : (typeof r.hours === 'string' ? r.hours : ''));
+        const openState = /open/i.test(hoursStr) ? true : /closed/i.test(hoursStr) ? false : null;
+        const highlight = Array.isArray(d.review_highlights) && d.review_highlights[0] ? d.review_highlights[0] : '';
         return {
-          id: r.kgmid || r.KGMID || r.place_id || `imp_${idx}_${lat.toFixed(4)}`, name, category: mapScraperCategory(rawCat), rating, reviews,
-          price: r.price_level || r.price || '', hours: r.workday_timing || r.WORKDAY_TIMING || r.hours || '',
-          area: r.city || (rawCat ? String(rawCat).split(',')[0] : 'Diimport'), address: r.address || r.ADDRESS || '',
-          lat, lng, vibe: String(rawCat || 'Data Google Maps').split(',')[0], tags: [String(rawCat || 'Import').split(',')[0]].filter(Boolean),
-          desc: r.description || r.DESCRIPTION || 'Diimport daripada eksport data Google Maps.'
+          id: r.place_id || r.kgmid || r.KGMID || r.cid || `imp_${idx}_${lat.toFixed(4)}`,
+          placeId: r.place_id || null,
+          name,
+          category: mapScraperCategory(rawCat),
+          rating,
+          reviews,
+          price: r.price_level || r.price || '',
+          hours: hoursStr,
+          isOpen: openState,
+          area: r.city || (rawCat ? String(rawCat).split(',')[0] : 'Diimport'),
+          address: d.address || r.address || r.ADDRESS || '',
+          phone: d.phone_international || d.phone || r.phone || r.PHONE || '',
+          website: d.website || r.website || r.WEBSITE || '',
+          lat, lng,
+          vibe: String(rawCat || 'Data Google Maps').split(',')[0],
+          tags: [String(rawCat || 'Import').split(',')[0]].filter(Boolean),
+          desc: r.description || r.DESCRIPTION || highlight || 'Diimport daripada eksport data Google Maps.'
         };
       }
       try {
@@ -2838,8 +2977,9 @@
         const file = ev.target.files?.[0]; if (!file) return;
         try {
           const text = await file.text();
-          const rawList = file.name.toLowerCase().endsWith('.json') ? JSON.parse(text) : parseCsvRows(text);
-          const list = (Array.isArray(rawList) ? rawList : [rawList]).map(normalizeImportedRecord).filter(Boolean);
+          const parsed = file.name.toLowerCase().endsWith('.json') ? JSON.parse(text) : parseCsvRows(text);
+          const rawList = Array.isArray(parsed) ? parsed : (Array.isArray(parsed?.places) ? parsed.places : [parsed]);
+          const list = rawList.map(normalizeImportedRecord).filter(Boolean);
           if (!list.length) { showToast('Tiada rekod koordinat sah dijumpai'); return; }
           let added = 0; list.forEach(p => { if (!CURATED_POIS.some(x => x.id === p.id)) { CURATED_POIS.push(p); added++; } });
           const allImp = JSON.parse(localStorage.getItem('jalanje_v2_imported') || '[]');
