@@ -3,7 +3,11 @@ name: Build Android APK
 on:
   push:
     branches: [ main ]
+    tags: [ 'v*' ]
   workflow_dispatch:
+
+permissions:
+  contents: write
 
 jobs:
   build:
@@ -32,3 +36,13 @@ jobs:
         with:
           name: jalanje-maps-debug-apk
           path: app/build/outputs/apk/debug/app-debug.apk
+
+      - name: Publish GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          cp app/build/outputs/apk/debug/app-debug.apk "jalanje-maps-${{ github.ref_name }}.apk"
+          gh release create "${{ github.ref_name }}" "jalanje-maps-${{ github.ref_name }}.apk" \
+            --title "Jalanje Maps ${{ github.ref_name }} (Android APK)" \
+            --generate-notes
