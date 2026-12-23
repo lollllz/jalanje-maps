@@ -1,9 +1,15 @@
-# Jalanje Maps (v2.5 — 3D Ground-Aligned GPS, Diagnostics & Auto-Updating PWA)
+# Jalanje Maps (v2.6 — GPS-First Directions & Navigation)
 
 A real **Google Maps-style** navigator covering **all of Malaysia** (real 3D buildings & POIs across KL, Penang, Johor Bahru, Ipoh, Melaka, Sabah, Sarawak, Kuantan, Cameron Highlands, Langkawi, and Terengganu) with an **Apple Liquid Glass iOS UI**, **detached floating navbar**, **original J-Route Compass Star pure-SVG logo**, **zero emojis**, **native Android satellite GPS bridge**, **live `±m` accuracy diagnostics + Satelit 2D roof check**, **Malay voice turn-by-turn navigation**, and the **Jalanje 4.5+ unscripted adventure roulette**.
 
 - **Live iOS / Web App (PWA):** https://lollllz.github.io/jalanje-maps/ *(Safari → Share → Add to Home Screen)*
-- **Android APK (`v2.5.0`):** Download from [Releases](https://github.com/lollllz/jalanje-maps/releases)
+- **Android APK (`v2.6.0`):** Download from [Releases](https://github.com/lollllz/jalanje-maps/releases)
+
+## What's New in v2.6
+
+- **Always Starts from User GPS:** Directions (`Arah`), multi-stop `Jalanje`, and turn-by-turn navigation (`Mula`) now resolve live GPS before routing and never silently fall back to hardcoded KL Sentral.
+- **Auto-Refresh & Live Native GPS Nav:** Automatically recalculates open directions once fresh GPS locks (or improves meaningfully), supports `Android Native GPS` during active navigation, and adds a clickable blue-dot reset button (`#btn-dir-use-gps`) beside the origin field.
+- **Clear No-GPS Guard:** If GPS is unavailable or blocked with no saved fix, navigation prompts you to enable GPS or enter a start location instead of routing from KL Sentral.
 
 ## What's New in v2.5
 
