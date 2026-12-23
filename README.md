@@ -1,9 +1,15 @@
-# Jalanje Maps (v2.9 — Crisp Nav Puck, Clean Coarse-GPS UI & Manual iPad Pin)
+# Jalanje Maps (v2.10 — Silky 60 FPS WebGL GPS Dot & Phase-Locked Driving Camera)
 
-A real **Google Maps-style** navigator covering **all of Malaysia** (real 3D buildings & POIs across KL, Penang, Johor Bahru, Ipoh, Melaka, Sabah, Sarawak, Kuantan, Cameron Highlands, Langkawi, and Terengganu) with an **Apple Liquid Glass iOS UI**, **detached floating navbar**, **original J-Route Compass Star pure-SVG logo**, **zero emojis**, **pure WebGL GPS dot + compass cone**, **velocity-assisted 2D Kalman filter**, **on-road map matching**, **3-state Follow-Me / Heading-Up camera**, **live speedometer**, **auto off-route rerouting**, **Android 12+ Fused GNSS + Wake Lock**, **Malay voice turn-by-turn navigation**, and the **Jalanje 4.5+ unscripted adventure roulette**.
+A real **Google Maps-style** navigator covering **all of Malaysia** (real 3D buildings & POIs across KL, Penang, Johor Bahru, Ipoh, Melaka, Sabah, Sarawak, Kuantan, Cameron Highlands, Langkawi, and Terengganu) with an **Apple Liquid Glass iOS UI**, **detached floating navbar**, **original J-Route Compass Star pure-SVG logo**, **zero emojis**, **zero-worker WebGL custom shader GPS dot + compass cone**, **velocity-assisted 2D Kalman filter**, **on-road map matching**, **phase-locked 3-state Follow-Me / Heading-Up camera**, **live speedometer**, **auto off-route rerouting**, **Android 12+ Fused GNSS + Wake Lock**, **Malay voice turn-by-turn navigation**, and the **Jalanje 4.5+ unscripted adventure roulette**.
 
 - **Live iOS / Web App (PWA):** https://lollllz.github.io/jalanje-maps/ *(Safari → Share → Add to Home Screen)*
-- **Android APK (`v2.9.0`):** Download from [Releases](https://github.com/lollllz/jalanje-maps/releases)
+- **Android APK (`v2.10.0`):** Download from [Releases](https://github.com/lollllz/jalanje-maps/releases)
+
+## What's New in v2.10
+
+- **Zero-Worker WebGL Custom Shader GPS Dot:** Replaces the 60 fps GeoJSON `setData()` worker pipeline and `setPaintProperty()` pulse loop with a single anti-aliased SDF `CustomLayerInterface` (`gps-dot-core`), eliminating frame clipping on Safari iOS/iPadOS and Android WebView.
+- **Adaptive Fix-Interval Glide:** Tracks live GPS fix cadence (`emaFixIntervalMs`, `300–1600 ms`) with constant-velocity linear interpolation while driving and gentle capped dead-reckoning (`1.1 s / 20 m`) so the dot never lunges and brakes between 1 Hz fixes.
+- **Phase-Locked Camera & Nav Puck:** Synchronizes the dot, navigation puck (with GPU `will-change`/`translateZ` compositing), and exponentially damped driving camera in the same `requestAnimationFrame` tick, removing competing `easeTo()` tweens and teleporting `setLngLat()` jumps while throttling accuracy-ring GeoJSON updates.
 
 ## What's New in v2.9
 
