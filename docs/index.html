@@ -933,7 +933,7 @@
 
         <!-- Version & Cache Refresh -->
         <div class="pt-3 sep-t flex items-center justify-between text-[11px] text-[var(--ink-muted)]">
-          <span>Jalanje Maps <strong id="app-version-label" class="font-mono text-[var(--ink)]">v2.12.0</strong></span>
+          <span>Jalanje Maps <strong id="app-version-label" class="font-mono text-[var(--ink)]">v2.13.0</strong></span>
           <button id="btn-app-update" type="button" class="px-2.5 py-1 rounded-full bg-[var(--surface)] sep-all font-semibold text-[var(--ink)] active:scale-95 transition">Semak Kemaskini</button>
         </div>
       </div>
@@ -1510,7 +1510,7 @@
                 if (u_showDot > 0.5 && r <= 24.0) {
                   float eased = 1.0 - pow(1.0 - u_pulsePhase, 1.6);
                   float pulseR = 9.0 + eased * 12.5;
-                  float pulseA = 0.38 * (1.0 - eased) * (1.0 - smoothstep(pulseR - u_aa, pulseR + u_aa, r));
+                  float pulseA = 0.24 * (1.0 - eased) * (1.0 - smoothstep(pulseR - u_aa, pulseR + u_aa, r));
                   float shadowA = 0.28 * (1.0 - smoothstep(8.8, 13.0, r));
                   float edgeA = 0.24 * (1.0 - smoothstep(10.2 - u_aa, 10.2 + u_aa, r));
                   float ringA = 1.0 - smoothstep(9.2 - u_aa, 9.2 + u_aa, r);
@@ -1575,11 +1575,20 @@
           render(gl, matrix) {
             if (!this.program || !this.vbo) return;
             if (!state.userPos || state.engine !== 'libre') return;
-            const rLat = (typeof gpsRender !== 'undefined' && gpsRender.active && gpsRender.curLat != null)
+            let rLat = (typeof gpsRender !== 'undefined' && gpsRender.active && gpsRender.curLat != null)
               ? gpsRender.curLat : state.userPos.lat;
-            const rLng = (typeof gpsRender !== 'undefined' && gpsRender.active && gpsRender.curLng != null)
+            let rLng = (typeof gpsRender !== 'undefined' && gpsRender.active && gpsRender.curLng != null)
               ? gpsRender.curLng : state.userPos.lng;
             if (!Number.isFinite(rLat) || !Number.isFinite(rLng)) return;
+            // When camera is locked to the dot (follow / heading), render strictly at map.getCenter()
+            // so async rAF vs MapLibre render callbacks can NEVER phase-slip and vibrate by 1 frame!
+            if (!state.navActive && state.followMode !== 'off' && typeof gpsRender !== 'undefined' && gpsRender.camLocked) {
+              const cc = map.getCenter();
+              if (cc && Number.isFinite(cc.lat) && Number.isFinite(cc.lng)) {
+                rLat = cc.lat;
+                rLng = cc.lng;
+              }
+            }
 
             const accM = (typeof gpsRender !== 'undefined' && Number.isFinite(gpsRender.curAccM) && gpsRender.curAccM > 0)
               ? gpsRender.curAccM : (state.gpsAccuracyM != null ? state.gpsAccuracyM : 15);
@@ -1625,7 +1634,7 @@
             const cw = m[3] * mx + m[7] * my + m[15];
             const dxx = m[0] * halfMerc, dxy = m[1] * halfMerc, dxz = m[2] * halfMerc, dxw = m[3] * halfMerc;
             const dyx = m[4] * halfMerc, dyy = m[5] * halfMerc, dyz = m[6] * halfMerc, dyw = m[7] * halfMerc;
-            const pulsePhase = (performance.now() % 1800) / 1800;
+            const pulsePhase = (performance.now() % 2800) / 2800;
 
             gl.useProgram(this.program);
             gl.bindBuffer(gl.ARRAY_BUFFER, this.vbo);
@@ -2179,8 +2188,8 @@
           compassHeadingDeg = rawHdg;
         } else {
           const diff = ((rawHdg - compassHeadingDeg + 540) % 360) - 180;
-          if (Math.abs(diff) < 1.0) return;
-          compassHeadingDeg = (compassHeadingDeg + diff * 0.15 + 360) % 360;
+          if (Math.abs(diff) < 2.0) return;
+          compassHeadingDeg = (compassHeadingDeg + diff * 0.10 + 360) % 360;
         }
         updateHeadingCone(false);
       }
@@ -2220,6 +2229,7 @@
       // 3-State Follow-Me Camera ('off' | 'follow' | 'heading')
       function setFollowMode(mode) {
         state.followMode = mode;
+        if (mode === 'off' && typeof gpsRender !== 'undefined') gpsRender.camLocked = false;
         const btn = document.getElementById('btn-gps');
         const ico = document.getElementById('gps-btn-icon');
         if (btn && ico) {
@@ -2455,6 +2465,8 @@
         curAccM: 15, targetAccM: 15,
         camBearing: null, camZoom: null,
         camPadTop: 0, camPadBottom: 0,
+        camLocked: false,
+        stationaryAnchor: null, // { lat, lng, driftCount }
         startTs: 0, durMs: 0,
         lastFixPerfTs: 0, emaFixIntervalMs: 1000,
         lastFrameTs: 0,
@@ -2470,9 +2482,12 @@
         const jumpM = (gpsRender.curLat != null && gpsRender.curLng != null)
           ? haversineKm(gpsRender.curLat, gpsRender.curLng, lat, lng) * 1000
           : Infinity;
-        const hasBrg = Number.isFinite(bearing);
-        const targetBrg = hasBrg ? bearing : (gpsRender.curBearing || 0);
         const effSpd = Number.isFinite(speedMs) ? Math.max(0, speedMs) : 0;
+        // Schmitt trigger hysteresis: avoid flickering between stationary & moving on noisy 1.0-1.6 m/s blips
+        const nextMoving = gpsRender.movingMode ? (effSpd > 0.9) : (effSpd >= 1.8);
+        // Only accept GPS bearing updates when actually moving (stationary GNSS bearing is random noise!)
+        const hasBrg = Number.isFinite(bearing) && (nextMoving || !gpsRender.hasHeading || snapImmediate);
+        const targetBrg = hasBrg ? bearing : (gpsRender.curBearing || 0);
         if (Number.isFinite(state.gpsAccuracyM) && state.gpsAccuracyM > 0) {
           gpsRender.targetAccM = state.gpsAccuracyM;
         }
@@ -2503,7 +2518,7 @@
           gpsRender.targetRouteDistM = isRouteNav ? state.navDistM : null;
           gpsRender.startTs = nowPerf;
           gpsRender.durMs = 0;
-          gpsRender.movingMode = effSpd >= 1.2;
+          gpsRender.movingMode = nextMoving;
         } else {
           gpsRender.fromLat = gpsRender.curLat;
           gpsRender.fromLng = gpsRender.curLng;
@@ -2524,7 +2539,7 @@
             gpsRender.targetRouteDistM = null;
           }
           gpsRender.startTs = nowPerf;
-          gpsRender.movingMode = effSpd >= 1.2;
+          gpsRender.movingMode = nextMoving;
           gpsRender.durMs = gpsRender.movingMode
             ? Math.max(450, Math.min(1300, Math.round(gpsRender.emaFixIntervalMs * 1.05)))
             : 360;
@@ -2575,9 +2590,14 @@
 
           try {
             if (gpsRender.active && gpsRender.toLat != null && !(state.navActive && !state.navRealGps)) {
-              // Smooth speed & accuracy ring radius
+              // Smooth speed & accuracy ring radius (with dead-band so ring never shimmers)
               gpsRender.smoothSpeedMs += (gpsRender.speedMs - gpsRender.smoothSpeedMs) * (1 - Math.exp(-dtSec * 3.8));
-              gpsRender.curAccM += (gpsRender.targetAccM - gpsRender.curAccM) * (1 - Math.exp(-dtSec * 4.2));
+              if (!gpsRender.movingMode && gpsRender.smoothSpeedMs < 0.3) gpsRender.smoothSpeedMs = 0;
+              if (Math.abs(gpsRender.targetAccM - gpsRender.curAccM) > 0.4) {
+                gpsRender.curAccM += (gpsRender.targetAccM - gpsRender.curAccM) * (1 - Math.exp(-dtSec * 3.5));
+              } else {
+                gpsRender.curAccM = gpsRender.targetAccM;
+              }
 
               // Smooth heading chase (prefer live compass only when stationary)
               let desiredBrg = gpsRender.toBearing;
@@ -2617,7 +2637,7 @@
                     gpsRender.hasHeading = true;
                   }
                 }
-              } else if (gpsRender.smoothSpeedMs >= 1.2) {
+              } else if (gpsRender.movingMode && gpsRender.smoothSpeedMs >= 1.2) {
                 // Free-drive predictive constant-velocity glide + critically-damped lateral/along-track pull
                 const v = gpsRender.smoothSpeedMs;
                 const brgRad = rBrg * Math.PI / 180;
@@ -2647,10 +2667,16 @@
                 rLat = pLat + dN / 111320;
                 rLng = pLng + dE / (111320 * cosLat);
               } else {
-                // Stationary / walking slowly: smooth exponential settle straight onto fix
-                const alpha = 1 - Math.exp(-dtSec * 7.0);
-                rLat = rLat + (gpsRender.toLat - rLat) * alpha;
-                rLng = rLng + (gpsRender.toLng - rLng) * alpha;
+                // Stationary: smooth settle and hard-lock within 0.05m so dot never creeps or vibrates
+                const errM = haversineKm(rLat, rLng, gpsRender.toLat, gpsRender.toLng) * 1000;
+                if (errM <= 0.05) {
+                  rLat = gpsRender.toLat;
+                  rLng = gpsRender.toLng;
+                } else {
+                  const alpha = 1 - Math.exp(-dtSec * 7.0);
+                  rLat = rLat + (gpsRender.toLat - rLat) * alpha;
+                  rLng = rLng + (gpsRender.toLng - rLng) * alpha;
+                }
               }
 
               gpsRender.curLat = rLat;
@@ -2679,17 +2705,20 @@
                   padding: { top: gpsRender.camPadTop, bottom: gpsRender.camPadBottom, left: 0, right: 0 }
                 });
               } else if (state.followMode === 'heading') {
+                gpsRender.camLocked = true;
                 const targetZoom = gpsRender.smoothSpeedMs > 20 ? 15.8 : gpsRender.smoothSpeedMs > 11 ? 16.6 : 17.4;
                 gpsRender.camBearing = gpsRender.camBearing == null ? rBrg : lerpAngleDeg(gpsRender.camBearing, rBrg, 1 - Math.exp(-dtSec * 5.0));
                 gpsRender.camZoom = gpsRender.camZoom == null ? map.getZoom() : (gpsRender.camZoom + (targetZoom - gpsRender.camZoom) * (1 - Math.exp(-dtSec * 2.5)));
                 // Classic lower-third driving look-ahead (never stuck under the search/category bar!)
                 gpsRender.camPadTop += (260 - gpsRender.camPadTop) * (1 - Math.exp(-dtSec * 6.0));
                 gpsRender.camPadBottom += (105 - gpsRender.camPadBottom) * (1 - Math.exp(-dtSec * 6.0));
+                if (Math.abs(260 - gpsRender.camPadTop) < 0.5) gpsRender.camPadTop = 260;
+                if (Math.abs(105 - gpsRender.camPadBottom) < 0.5) gpsRender.camPadBottom = 105;
                 const curC = map.getCenter();
                 const cDistM = haversineKm(curC.lat, curC.lng, rLat, rLng) * 1000;
                 const bDiff = Math.abs(((map.getBearing() - gpsRender.camBearing + 540) % 360) - 180);
                 const pErr = Math.abs(gpsRender.camPadTop - 260) + Math.abs(gpsRender.camPadBottom - 105);
-                if (gpsRender.smoothSpeedMs >= 0.4 || cDistM > 0.08 || bDiff > 0.25 || Math.abs(map.getZoom() - gpsRender.camZoom) > 0.005 || Math.abs(map.getPitch() - 48) > 0.2 || pErr > 0.5) {
+                if (gpsRender.movingMode || cDistM > 0.15 || bDiff > 0.4 || Math.abs(map.getZoom() - gpsRender.camZoom) > 0.008 || Math.abs(map.getPitch() - 48) > 0.3 || pErr > 0.2) {
                   map.jumpTo({
                     center: [rLng, rLat],
                     bearing: gpsRender.camBearing,
@@ -2704,10 +2733,13 @@
                 // Always reset stale directions padding (bottom: 470!) so dot stays centered, not under Hiburan chip
                 gpsRender.camPadTop += (0 - gpsRender.camPadTop) * (1 - Math.exp(-dtSec * 7.0));
                 gpsRender.camPadBottom += (0 - gpsRender.camPadBottom) * (1 - Math.exp(-dtSec * 7.0));
+                if (gpsRender.camPadTop < 0.5) gpsRender.camPadTop = 0;
+                if (gpsRender.camPadBottom < 0.5) gpsRender.camPadBottom = 0;
                 const curC = map.getCenter();
                 const cDistM = haversineKm(curC.lat, curC.lng, rLat, rLng) * 1000;
+                gpsRender.camLocked = (cDistM < 2.0);
                 const pErr = Math.abs(gpsRender.camPadTop) + Math.abs(gpsRender.camPadBottom);
-                if (gpsRender.smoothSpeedMs >= 0.4 || cDistM > 0.08 || pErr > 0.5) {
+                if (gpsRender.movingMode || cDistM > 0.15 || pErr > 0.2) {
                   map.jumpTo({
                     center: [rLng, rLat],
                     padding: { top: gpsRender.camPadTop, bottom: gpsRender.camPadBottom, left: 0, right: 0 }
@@ -2716,6 +2748,7 @@
                   map.triggerRepaint();
                 }
               } else {
+                gpsRender.camLocked = false;
                 map.triggerRepaint();
               }
             } else if (!state.navActive) {
@@ -2874,6 +2907,7 @@
         state.gpsAccuracyM = 5;
         state.gpsRawAccuracyM = 5;
         state.roadSnap = { active: false, distM: null, source: null, roadClass: null, lat: null, lng: null, bearing: null };
+        if (typeof gpsRender !== 'undefined') gpsRender.stationaryAnchor = { lat, lng, driftCount: 0 };
         lastKnownPos = { lat, lng, acc: 5, ts: now };
         localStorage.setItem('jalanje_last_pos', JSON.stringify(lastKnownPos));
         updateGpsMarker(lat, lng, 5);
@@ -2939,7 +2973,7 @@
 
           // Derive speed & course when device doesn't supply them
           if (!(Number.isFinite(speed) && speed >= 0)) {
-            if (dtSec >= 0.3 && dtSec <= 10 && rawStepM >= 3.0 && !(acc > 25 && rawStepM < acc * 0.4)) {
+            if (dtSec >= 0.3 && dtSec <= 10 && rawStepM >= Math.max(5.0, acc * 0.7)) {
               const instSpeed = Math.min(rawStepM / dtSec, 50);
               gpsKalman.derivedSpeedMs = 0.55 * (gpsKalman.derivedSpeedMs || 0) + 0.45 * instSpeed;
             } else {
@@ -2951,7 +2985,7 @@
           }
 
           if (!(Number.isFinite(heading) && heading >= 0 && effSpeed >= 1.2)) {
-            if (dtSec >= 0.3 && dtSec <= 10 && rawStepM >= 3.5 && effSpeed >= 1.2) {
+            if (dtSec >= 0.3 && dtSec <= 10 && rawStepM >= Math.max(5.5, acc * 0.75) && effSpeed >= 1.8) {
               const rawBrg = calcBearing(gpsKalman.rawLat, gpsKalman.rawLng, lat, lng);
               gpsKalman.derivedHeadingDeg = gpsKalman.derivedHeadingDeg == null
                 ? rawBrg
@@ -3100,6 +3134,34 @@
           }
         } else {
           state.roadSnap = { active: false, distM: null, source: null, roadClass: null, lat: null, lng: null, bearing: null };
+        }
+
+        // Stationary Anchor Lock: freeze dot against ±1-5m indoor/parked GPS bounce until genuine movement
+        if (!roadMatched && effSpeed < 1.8 && !isFirst && movedM <= 120) {
+          const anchor = gpsRender.stationaryAnchor;
+          const deadM = Math.max(4.5, filteredAcc * 0.55);
+          if (!anchor) {
+            gpsRender.stationaryAnchor = { lat: dispLat, lng: dispLng, driftCount: 0 };
+          } else {
+            const dAnchor = haversineKm(anchor.lat, anchor.lng, dispLat, dispLng) * 1000;
+            if (dAnchor <= deadM) {
+              anchor.driftCount = 0;
+              dispLat = anchor.lat;
+              dispLng = anchor.lng;
+              dispBearing = null; // keep calm previous heading
+            } else {
+              anchor.driftCount = (anchor.driftCount || 0) + 1;
+              if (anchor.driftCount < 2) {
+                dispLat = anchor.lat;
+                dispLng = anchor.lng;
+                dispBearing = null;
+              } else {
+                gpsRender.stationaryAnchor = { lat: dispLat, lng: dispLng, driftCount: 0 };
+              }
+            }
+          }
+        } else {
+          gpsRender.stationaryAnchor = { lat: dispLat, lng: dispLng, driftCount: 0 };
         }
 
         // Update WebGL/Google markers & smooth 60 fps glide target
@@ -4958,9 +5020,9 @@
         let reloadedForSw = false;
         navigator.serviceWorker.addEventListener('controllerchange', () => {
           if (!hadController || reloadedForSw) return;
-          if (sessionStorage.getItem('jalanje_sw_reloaded') === 'v14') return;
+          if (sessionStorage.getItem('jalanje_sw_reloaded') === 'v15') return;
           reloadedForSw = true;
-          sessionStorage.setItem('jalanje_sw_reloaded', 'v14');
+          sessionStorage.setItem('jalanje_sw_reloaded', 'v15');
           location.reload();
         });
         navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).then((reg) => {

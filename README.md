@@ -1,9 +1,14 @@
-# Jalanje Maps (v2.12 — Rock-Solid Float64 WebGL GPS Dot, Zero Shake)
+# Jalanje Maps (v2.13 — Dead-Steady GPS Dot, Zero Vibration)
 
-A real **Google Maps-style** navigator covering **all of Malaysia** (real 3D buildings & POIs across KL, Penang, Johor Bahru, Ipoh, Melaka, Sabah, Sarawak, Kuantan, Cameron Highlands, Langkawi, and Terengganu) with an **Apple Liquid Glass iOS UI**, **detached floating navbar**, **original J-Route Compass Star pure-SVG logo**, **zero emojis**, **Float64-precise unified WebGL dot + accuracy ring + heading cone shader**, **velocity-assisted 2D Kalman filter**, **on-road map matching**, **Google-style predictive velocity driving camera**, **live speedometer**, **auto off-route rerouting**, **Android 12+ Fused GNSS + Wake Lock**, **Malay voice turn-by-turn navigation**, and the **Jalanje 4.5+ unscripted adventure roulette**.
+A real **Google Maps-style** navigator covering **all of Malaysia** (real 3D buildings & POIs across KL, Penang, Johor Bahru, Ipoh, Melaka, Sabah, Sarawak, Kuantan, Cameron Highlands, Langkawi, and Terengganu) with an **Apple Liquid Glass iOS UI**, **detached floating navbar**, **original J-Route Compass Star pure-SVG logo**, **zero emojis**, **camera-locked Float64 WebGL dot + accuracy ring + heading cone shader**, **velocity-assisted 2D Kalman filter with stationary anchor lock**, **on-road map matching**, **Google-style predictive velocity driving camera**, **live speedometer**, **auto off-route rerouting**, **Android 12+ Fused GNSS + Wake Lock**, **Malay voice turn-by-turn navigation**, and the **Jalanje 4.5+ unscripted adventure roulette**.
 
 - **Live iOS / Web App (PWA):** https://lollllz.github.io/jalanje-maps/ *(Safari → Share → Add to Home Screen)*
-- **Android APK (`v2.12.0`):** Download from [Releases](https://github.com/lollllz/jalanje-maps/releases)
+- **Android APK (`v2.13.0`):** Download from [Releases](https://github.com/lollllz/jalanje-maps/releases)
+
+## What's New in v2.13
+
+- **Camera-Locked Rendering (Zero Frame-Beat Vibration):** When camera tracking (`Follow` or `Heading-Up`) is active, the unified WebGL shader locks strictly to `map.getCenter()` so asynchronous `requestAnimationFrame` and MapLibre render callbacks can never phase-slip and vibrate by 1 frame.
+- **Stationary Anchor Lock & Hysteresis:** Holds the dot rock-steady against `±1–5 m` parked/indoor GPS bounce until genuine movement is confirmed (2 consecutive fixes past `max(4.5 m, acc * 0.55)` or `>= 1.8 m/s`), ignores random stationary GNSS bearing noise, raises compass dead-band to `2.0°`, and calms the pulsing ring (`2.8 s`, `0.24` opacity).
 
 ## What's New in v2.12
 
