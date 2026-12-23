@@ -1,9 +1,16 @@
-# Jalanje Maps (v2.7 — Precision WebGL GPS, Kalman Filter & Compass Cone)
+# Jalanje Maps (v2.8 — Live Driving Tracking & On-Road Precision Locating)
 
-A real **Google Maps-style** navigator covering **all of Malaysia** (real 3D buildings & POIs across KL, Penang, Johor Bahru, Ipoh, Melaka, Sabah, Sarawak, Kuantan, Cameron Highlands, Langkawi, and Terengganu) with an **Apple Liquid Glass iOS UI**, **detached floating navbar**, **original J-Route Compass Star pure-SVG logo**, **zero emojis**, **native Android Fused/GNSS satellite GPS bridge**, **pure WebGL dot with live compass cone**, **2D Kalman filter with outlier rejection**, **live `±m` accuracy diagnostics + Satelit 2D roof check**, **Malay voice turn-by-turn navigation**, and the **Jalanje 4.5+ unscripted adventure roulette**.
+A real **Google Maps-style** navigator covering **all of Malaysia** (real 3D buildings & POIs across KL, Penang, Johor Bahru, Ipoh, Melaka, Sabah, Sarawak, Kuantan, Cameron Highlands, Langkawi, and Terengganu) with an **Apple Liquid Glass iOS UI**, **detached floating navbar**, **original J-Route Compass Star pure-SVG logo**, **zero emojis**, **pure WebGL GPS dot + compass cone**, **velocity-assisted 2D Kalman filter**, **on-road map matching**, **3-state Follow-Me / Heading-Up camera**, **live speedometer**, **auto off-route rerouting**, **Android 12+ Fused GNSS + Wake Lock**, **Malay voice turn-by-turn navigation**, and the **Jalanje 4.5+ unscripted adventure roulette**.
 
 - **Live iOS / Web App (PWA):** https://lollllz.github.io/jalanje-maps/ *(Safari → Share → Add to Home Screen)*
-- **Android APK (`v2.7.0`):** Download from [Releases](https://github.com/lollllz/jalanje-maps/releases)
+- **Android APK (`v2.8.0`):** Download from [Releases](https://github.com/lollllz/jalanje-maps/releases)
+
+## What's New in v2.8
+
+- **On-Road Precision Map Matching:** Orthogonally snaps moving GPS fixes onto the active route polyline during navigation (with heading & continuity scoring) and onto nearby OpenFreeMap vector roads during free driving (with throttled OSRM `nearest` fallback). Stays **OFF** indoors when stationary so building accuracy stays untouched.
+- **60 fps Live Tracking & Velocity-Assisted Kalman:** Smoothly glides the WebGL blue dot and navigation arrow puck between GNSS fixes with capped dead-reckoning along snapped roads, plus derived speed/course when a device omits them.
+- **3-State Follow-Me / Heading-Up Camera:** Tap the GPS arrow to cycle **Off → Follow → Heading-Up (Driving)** with speed-adaptive zoom (`15.8–17.5`), auto-cancelling cleanly on manual pan.
+- **Live Speedometer & Auto Off-Route Rerouting:** Floating `km/j` pill with `DI JALAN` lock indicator, automatic `GPS Sebenar` switch when driving, 2-fix off-route detection with Malay voice rerouting, and Android/Web **Wake Lock** so the screen stays awake while navigating.
 
 ## What's New in v2.7
 

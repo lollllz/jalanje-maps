@@ -239,6 +239,8 @@
     .poi-marker.selected .poi-label,
     .poi-marker.route-stop .poi-label { display: block; }
     body.nav-mode .poi-marker:not(.route-stop) { display: none !important; }
+    #speed-pill { bottom: calc(92px + env(safe-area-inset-bottom)); }
+    body.nav-mode #speed-pill { bottom: calc(154px + env(safe-area-inset-bottom)); }
 
     /* Real GPS Blue Dot (modal preview pulse kept; map dot is pure WebGL) */
     .gps-dot-wrap {
@@ -417,7 +419,7 @@
 
     <div class="glass rounded-2xl overflow-hidden flex flex-col">
       <button id="btn-gps" class="w-10 h-10 flex items-center justify-center text-[var(--apple-blue)] active:scale-95 transition" title="Lokasi Saya (GPS)">
-        <svg class="w-[18px] h-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 3L3 10.5l7.5 3L13.5 21 21 3z"/></svg>
+        <svg id="gps-btn-icon" class="w-[18px] h-[18px] transition-transform duration-200" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 3L3 10.5l7.5 3L13.5 21 21 3z"/></svg>
       </button>
       <button id="btn-compass" class="hidden w-10 h-9 sep-t flex items-center justify-center active:scale-95 transition" title="Tetap Semula Utara">
         <svg id="compass-arrow" class="w-[18px] h-[18px] text-red-500" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l3.5 10h-7L12 2z"/><path d="M12 22l-3.5-10h7L12 22z" opacity="0.35"/></svg>
@@ -428,6 +430,13 @@
       <span id="gps-acc-dot" class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
       <span id="gps-acc-text">±10m</span>
     </button>
+  </div>
+
+  <!-- LIVE SPEEDOMETER PILL -->
+  <div id="speed-pill" class="hidden fixed left-3 z-20 glass rounded-2xl px-3 py-2 flex flex-col items-center min-w-[58px] shadow-sm pointer-events-none">
+    <span id="speed-val" class="text-[20px] font-black tabular leading-none">0</span>
+    <span class="text-[9px] font-bold uppercase tracking-wider text-[var(--ink-muted)] mt-0.5">km/j</span>
+    <span id="speed-road-tag" class="hidden text-[8.5px] font-bold tracking-wider text-emerald-500 mt-0.5">DI JALAN</span>
   </div>
 
   <!-- LAYERS PICKER POPOVER (Apple Maps Style Visual Cards + Live Traffic) -->
@@ -920,7 +929,7 @@
 
         <!-- Version & Cache Refresh -->
         <div class="pt-3 sep-t flex items-center justify-between text-[11px] text-[var(--ink-muted)]">
-          <span>Jalanje Maps <strong id="app-version-label" class="font-mono text-[var(--ink)]">v2.7.0</strong></span>
+          <span>Jalanje Maps <strong id="app-version-label" class="font-mono text-[var(--ink)]">v2.8.0</strong></span>
           <button id="btn-app-update" type="button" class="px-2.5 py-1 rounded-full bg-[var(--surface)] sep-all font-semibold text-[var(--ink)] active:scale-95 transition">Semak Kemaskini</button>
         </div>
       </div>
@@ -970,10 +979,11 @@
   <div id="gps-info-sheet" class="hidden fixed left-3 right-3 sm:left-auto sm:right-4 sm:w-[336px] z-30 glass-strong rounded-[28px] p-4 space-y-3 anim-sheet" style="bottom: calc(92px + env(safe-area-inset-bottom));">
     <div class="flex items-start justify-between gap-2">
       <div class="min-w-0">
-        <div class="flex items-center gap-2">
+        <div class="flex items-center gap-2 flex-wrap">
           <span id="gps-info-dot" class="w-2.5 h-2.5 rounded-full bg-emerald-500 shrink-0"></span>
           <span class="text-[14px] font-bold tracking-tight">Ketepatan GPS</span>
           <span id="gps-info-acc" class="px-2 py-0.5 rounded-full bg-[#007aff]/12 text-[#007aff] text-[10.5px] font-mono font-bold">±10m</span>
+          <span id="gps-info-road-badge" class="hidden px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-600 text-[10px] font-bold">Di Jalan</span>
         </div>
         <div id="gps-info-provider" class="text-[11px] text-[var(--ink-muted)] mt-0.5">Mengesan sumber isyarat...</div>
       </div>
@@ -993,6 +1003,14 @@
     <p id="gps-info-tip" class="text-[11px] leading-relaxed text-[var(--ink-muted)]">
       Di dalam bangunan, isyarat 4G/GPS boleh melencong 5–25 m. Hidupkan <strong>Precise Location / Lokasi Tepat</strong> dan bandingkan di paparan Satelit 2D.
     </p>
+
+    <div class="p-2.5 rounded-2xl bg-[var(--surface)] sep-all flex items-center justify-between gap-2 text-[11px]">
+      <div class="min-w-0">
+        <div class="font-bold text-[11.5px]">Kunci ke Jalan (Memandu)</div>
+        <div class="text-[10px] text-[var(--ink-muted)]">Auto aktif bila bergerak (&gt;= 7 km/j)</div>
+      </div>
+      <button id="btn-gps-roadsnap-mode" type="button" class="px-3 py-1.5 rounded-xl bg-[var(--surface-elev)] sep-all font-bold text-[#007aff] shrink-0 active:scale-95 transition">Auto</button>
+    </div>
 
     <div class="grid grid-cols-2 gap-2 text-[11.5px] font-bold">
       <button id="btn-gps-recal" type="button" class="py-2.5 px-3 rounded-2xl bg-[#007aff] text-white flex items-center justify-center gap-1.5 active:scale-95 transition">
@@ -1210,6 +1228,13 @@
         gpsProvider: null,
         gpsRefineWatchId: null,
         gpsWatchId: null,
+        followMode: 'off', // 'off' | 'follow' | 'heading'
+        roadSnapAlways: false,
+        roadSnap: { active: false, distM: null, source: null, roadClass: null, lat: null, lng: null, bearing: null },
+        speedMs: 0,
+        offRouteCount: 0,
+        lastRerouteTs: 0,
+        rerouteCount: 0,
         selectedPlace: null,
         droppedMarker: null,
         poiMarkers: [],
@@ -1444,6 +1469,9 @@
       });
       map.on('rotate', updateCompass);
       map.on('pitch', updateCompass);
+      map.on('dragstart', () => {
+        if (state.followMode !== 'off' && typeof setFollowMode === 'function') setFollowMode('off');
+      });
       map.on('zoom', () => {
         const z = map.getZoom();
         state.poiMarkers.forEach(({ el }) => z < 15.8 ? el.classList.add('muted-label') : el.classList.remove('muted-label'));
@@ -1940,7 +1968,302 @@
       }
       bindCompassListeners();
 
-      // Lightweight requestAnimationFrame pulse loop for WebGL gps-dot-pulse
+      // Screen Wake Lock (Android FLAG_KEEP_SCREEN_ON + Web/iOS Screen Wake Lock API)
+      let wakeLockSentinel = null;
+      let keepScreenWanted = false;
+      async function setKeepScreenOn(enable) {
+        keepScreenWanted = !!enable;
+        if (window.AndroidGPS && typeof window.AndroidGPS.setKeepScreenOn === 'function') {
+          try { window.AndroidGPS.setKeepScreenOn(keepScreenWanted); } catch (_) {}
+        }
+        if (!('wakeLock' in navigator) || !navigator.wakeLock) return;
+        try {
+          if (keepScreenWanted) {
+            if (!wakeLockSentinel && !document.hidden) {
+              wakeLockSentinel = await navigator.wakeLock.request('screen');
+              wakeLockSentinel.addEventListener('release', () => { wakeLockSentinel = null; });
+            }
+          } else if (wakeLockSentinel) {
+            await wakeLockSentinel.release();
+            wakeLockSentinel = null;
+          }
+        } catch (_) {}
+      }
+
+      // 3-State Follow-Me Camera ('off' | 'follow' | 'heading')
+      function setFollowMode(mode) {
+        state.followMode = mode;
+        const btn = document.getElementById('btn-gps');
+        const ico = document.getElementById('gps-btn-icon');
+        if (btn && ico) {
+          btn.classList.remove('bg-[#007aff]/15', 'bg-[#007aff]', 'text-white', 'text-[var(--apple-blue)]');
+          if (mode === 'off') {
+            btn.classList.add('text-[var(--apple-blue)]');
+            ico.setAttribute('fill', 'none');
+            ico.style.transform = '';
+          } else if (mode === 'follow') {
+            btn.classList.add('bg-[#007aff]/15', 'text-[var(--apple-blue)]');
+            ico.setAttribute('fill', 'currentColor');
+            ico.style.transform = '';
+          } else {
+            btn.classList.add('bg-[#007aff]', 'text-white');
+            ico.setAttribute('fill', 'currentColor');
+            ico.style.transform = 'rotate(-45deg)';
+          }
+        }
+        setKeepScreenOn(state.navActive || mode === 'heading');
+        updateSpeedPill();
+      }
+
+      function updateSpeedPill() {
+        const pill = document.getElementById('speed-pill');
+        const valEl = document.getElementById('speed-val');
+        const tagEl = document.getElementById('speed-road-tag');
+        if (!pill || !valEl || !tagEl) return;
+        const speedMs = state.speedMs || 0;
+        const show = speedMs >= 1.4 || (state.navActive && state.navRealGps) || state.followMode === 'heading';
+        pill.classList.toggle('hidden', !show);
+        valEl.textContent = String(Math.round(speedMs * 3.6));
+        tagEl.classList.toggle('hidden', !state.roadSnap?.active);
+      }
+
+      // Geometry & On-Road Precision Map-Matching Helpers
+      const DRIVABLE_ROAD_CLASSES = new Set(['motorway', 'trunk', 'primary', 'secondary', 'tertiary', 'minor', 'service', 'track']);
+      let osrmSnapState = { lastTs: 0, inflight: false, lat: null, lng: null, ts: 0, distM: null };
+
+      function minAngleDiff(a, b) {
+        const d = Math.abs((((a - b) % 360) + 540) % 360 - 180);
+        return d;
+      }
+
+      function lerpAngleDeg(fromDeg, toDeg, t) {
+        const diff = (((toDeg - fromDeg) % 360) + 540) % 360 - 180;
+        return (fromDeg + diff * t + 360) % 360;
+      }
+
+      function projectPointToSegmentM(lat, lng, latA, lngA, latB, lngB) {
+        const mPerLat = 111320;
+        const mPerLng = 111320 * Math.max(0.2, Math.cos(latA * Math.PI / 180));
+        const px = (lng - lngA) * mPerLng;
+        const py = (lat - latA) * mPerLat;
+        const bx = (lngB - lngA) * mPerLng;
+        const by = (latB - latA) * mPerLat;
+        const lenSq = bx * bx + by * by;
+        const t = lenSq > 1e-6 ? Math.max(0, Math.min(1, (px * bx + py * by) / lenSq)) : 0;
+        const qx = t * bx;
+        const qy = t * by;
+        const dx = px - qx;
+        const dy = py - qy;
+        return {
+          lat: latA + qy / mPerLat,
+          lng: lngA + qx / mPerLng,
+          t,
+          distM: Math.sqrt(dx * dx + dy * dy),
+          segBearing: calcBearing(latA, lngA, latB, lngB)
+        };
+      }
+
+      function snapToActiveRoute(lat, lng, travelHeading, speedMs, acc) {
+        const cs = state.navCoords;
+        if (!cs || cs.length < 2) return { snapped: false, distM: Infinity };
+        let best = null;
+        let bestScore = Infinity;
+        for (let i = 0; i < cs.length - 1; i++) {
+          const a = cs[i], b = cs[i + 1];
+          const proj = projectPointToSegmentM(lat, lng, a.lat, a.lng, b.lat, b.lng);
+          const segLenM = Math.max(0.1, (b.cumM || 0) - (a.cumM || 0));
+          const cumM = (a.cumM || 0) + proj.t * segLenM;
+          let score = proj.distM;
+          if (speedMs >= 1.5 && Number.isFinite(travelHeading)) {
+            score += minAngleDiff(travelHeading, proj.segBearing) * 0.30;
+          }
+          if (cumM >= state.navDistM - 60 && cumM <= state.navDistM + 350) {
+            score -= 4;
+          }
+          if (score < bestScore) {
+            bestScore = score;
+            best = { ...proj, cumM, segIdx: i };
+          }
+        }
+        const maxSnapM = Math.max(25, Math.min(50, (acc || 15) * 1.5));
+        if (!best) return { snapped: false, distM: Infinity };
+        return {
+          snapped: best.distM <= maxSnapM,
+          lat: best.lat,
+          lng: best.lng,
+          distM: best.distM,
+          bearing: best.segBearing,
+          cumM: best.cumM,
+          segIdx: best.segIdx
+        };
+      }
+
+      function snapToVectorRoad(lat, lng, travelHeading, speedMs, acc) {
+        if (state.engine !== 'libre' || !map.isStyleLoaded()) return { snapped: false };
+        if (speedMs < 2.0 && !state.roadSnapAlways) return { snapped: false };
+        let feats = [];
+        try {
+          const pt = map.project([lng, lat]);
+          feats = map.queryRenderedFeatures(
+            [[pt.x - 56, pt.y - 56], [pt.x + 56, pt.y + 56]]
+          ).filter(f => f && f.sourceLayer === 'transportation' && f.properties && DRIVABLE_ROAD_CLASSES.has(f.properties.class));
+        } catch (_) {
+          return { snapped: false };
+        }
+        if (!feats.length) return { snapped: false };
+
+        let best = null;
+        let bestScore = Infinity;
+        for (const f of feats) {
+          const geom = f.geometry;
+          if (!geom) continue;
+          const lines = geom.type === 'LineString' ? [geom.coordinates]
+            : geom.type === 'MultiLineString' ? geom.coordinates : [];
+          const isOneway = f.properties.oneway === 1 || f.properties.oneway === 'yes' || f.properties.oneway === true;
+          const roadClass = f.properties.class;
+          for (const line of lines) {
+            for (let i = 0; i < line.length - 1; i++) {
+              const pA = line[i], pB = line[i + 1];
+              if (!pA || !pB) continue;
+              const proj = projectPointToSegmentM(lat, lng, pA[1], pA[0], pB[1], pB[0]);
+              let score = proj.distM;
+              let alignedBearing = proj.segBearing;
+              if (speedMs >= 1.5 && Number.isFinite(travelHeading)) {
+                if (isOneway) {
+                  score += minAngleDiff(travelHeading, proj.segBearing) * 0.38;
+                } else {
+                  const d = minAngleDiff(travelHeading, proj.segBearing);
+                  const rev = 180 - d;
+                  if (rev < d) alignedBearing = (proj.segBearing + 180) % 360;
+                  score += Math.min(d, rev) * 0.32;
+                }
+              }
+              if (score < bestScore) {
+                bestScore = score;
+                best = { ...proj, alignedBearing, roadClass };
+              }
+            }
+          }
+        }
+        const maxSnapM = Math.max(18, Math.min(35, (acc || 15) * 1.15));
+        if (!best || best.distM > maxSnapM) return { snapped: false };
+        return {
+          snapped: true,
+          lat: best.lat,
+          lng: best.lng,
+          distM: best.distM,
+          bearing: best.alignedBearing,
+          roadClass: best.roadClass,
+          source: 'vector'
+        };
+      }
+
+      function requestOsrmRoadSnap(lat, lng, acc) {
+        const now = Date.now();
+        if (osrmSnapState.inflight || (now - osrmSnapState.lastTs) < 3500) return;
+        osrmSnapState.inflight = true;
+        osrmSnapState.lastTs = now;
+        fetch(`https://router.project-osrm.org/nearest/v1/driving/${lng},${lat}?number=1`)
+          .then(r => r.json())
+          .then(data => {
+            const wp = data?.waypoints?.[0];
+            if (wp && wp.location && Number.isFinite(wp.distance) && wp.distance <= 30) {
+              osrmSnapState.lat = wp.location[1];
+              osrmSnapState.lng = wp.location[0];
+              osrmSnapState.distM = wp.distance;
+              osrmSnapState.ts = Date.now();
+              if (!state.navActive && state.userPos && (state.speedMs >= 2.5 || state.roadSnapAlways) && state.roadSnap?.source !== 'vector') {
+                state.roadSnap = { active: true, distM: wp.distance, source: 'osrm', roadClass: 'road', lat: wp.location[1], lng: wp.location[0], bearing: state.userPos.heading };
+                setGpsRenderTarget(wp.location[1], wp.location[0], state.userPos.heading, state.speedMs, true, false);
+                updateGpsInfoUI();
+                updateSpeedPill();
+              }
+            }
+          })
+          .catch(() => {})
+          .finally(() => { osrmSnapState.inflight = false; });
+      }
+
+      async function triggerLiveReroute(lat, lng) {
+        if (state.routeFetching || !state.destStops.length) return;
+        state.lastRerouteTs = Date.now();
+        state.offRouteCount = 0;
+        state.routeFetching = true;
+        showToast('Mengira semula laluan...');
+        try {
+          const liveOrig = { lat, lng, name: 'Lokasi Saya (GPS)', isLiveGps: true };
+          const routes = await fetchRoutes(state.destStops, state.travelMode, liveOrig);
+          if (!routes || !routes.length) return;
+          state.routes = routes;
+          state.activeRouteIdx = 0;
+          state.lastRouteOrigin = liveOrig;
+          const active = routes[0];
+          const flat = buildFlattenedNav(active);
+          state.navCoords = flat.coords;
+          state.navSteps = flat.steps;
+          state.navTotalM = flat.totalM;
+          state.navTotalS = active.duration * (active.isGoogle ? 1 : TRAVEL_MODES[state.travelMode].speedMul);
+          state.navDistM = 0;
+          state.navLastStepIdx = -1;
+          state.rerouteCount = (state.rerouteCount || 0) + 1;
+          renderRouteOnMap();
+          updateNavHud();
+          speakMalay('Laluan dikira semula.', 'nav');
+        } catch (_) {
+        } finally {
+          state.routeFetching = false;
+        }
+      }
+
+      // 60 fps smooth interpolation & capped dead-reckoning renderer for WebGL GPS dot & nav puck
+      const gpsRender = {
+        active: false,
+        fromLat: null, fromLng: null,
+        toLat: null, toLng: null,
+        curLat: null, curLng: null,
+        fromBearing: 0, toBearing: 0, curBearing: 0,
+        startTs: 0, durMs: 320,
+        speedMs: 0, snapped: false
+      };
+
+      function setGpsRenderTarget(lat, lng, bearing, speedMs, snapped, snapImmediate = false) {
+        const nowPerf = performance.now();
+        const jumpM = (gpsRender.curLat != null && gpsRender.curLng != null)
+          ? haversineKm(gpsRender.curLat, gpsRender.curLng, lat, lng) * 1000
+          : Infinity;
+        const targetBrg = Number.isFinite(bearing) ? bearing : (gpsRender.curBearing || 0);
+        if (snapImmediate || !gpsRender.active || jumpM > 120) {
+          gpsRender.active = true;
+          gpsRender.fromLat = gpsRender.toLat = gpsRender.curLat = lat;
+          gpsRender.fromLng = gpsRender.toLng = gpsRender.curLng = lng;
+          gpsRender.fromBearing = gpsRender.toBearing = gpsRender.curBearing = targetBrg;
+          gpsRender.startTs = nowPerf;
+          gpsRender.durMs = 0;
+        } else {
+          gpsRender.fromLat = gpsRender.curLat;
+          gpsRender.fromLng = gpsRender.curLng;
+          gpsRender.toLat = lat;
+          gpsRender.toLng = lng;
+          gpsRender.fromBearing = gpsRender.curBearing;
+          gpsRender.toBearing = targetBrg;
+          gpsRender.startTs = nowPerf;
+          gpsRender.durMs = 320;
+        }
+        gpsRender.speedMs = speedMs || 0;
+        gpsRender.snapped = !!snapped;
+        if (state.engine === 'libre') {
+          lastDotCoords = [lng, lat];
+          if (snapImmediate || jumpM > 120) {
+            const dotSrc = map.getSource('gps-dot-src');
+            if (dotSrc) {
+              try { dotSrc.setData({ type: 'Feature', geometry: { type: 'Point', coordinates: [lng, lat] }, properties: {} }); } catch (_) {}
+            }
+          }
+          ensureGpsPulseLoop();
+        }
+      }
+
+      // Lightweight requestAnimationFrame pulse & 60 fps position glide loop
       let gpsPulseRaf = null;
       function ensureGpsPulseLoop() {
         if (gpsPulseRaf != null) return;
@@ -1959,13 +2282,52 @@
               map.setPaintProperty('gps-dot-pulse', 'circle-radius', radius);
               map.setPaintProperty('gps-dot-pulse', 'circle-opacity', opacity);
             }
+            if (gpsRender.active && gpsRender.toLat != null) {
+              let rLat = gpsRender.toLat;
+              let rLng = gpsRender.toLng;
+              let rBrg = gpsRender.toBearing;
+              if (gpsRender.durMs > 0) {
+                const elapsed = ts - gpsRender.startTs;
+                if (elapsed < gpsRender.durMs) {
+                  const t = Math.max(0, Math.min(1, elapsed / gpsRender.durMs));
+                  const e = 1 - Math.pow(1 - t, 3);
+                  rLat = gpsRender.fromLat + (gpsRender.toLat - gpsRender.fromLat) * e;
+                  rLng = gpsRender.fromLng + (gpsRender.toLng - gpsRender.fromLng) * e;
+                  rBrg = lerpAngleDeg(gpsRender.fromBearing, gpsRender.toBearing, e);
+                } else if (gpsRender.speedMs >= 2.5 && gpsRender.snapped) {
+                  // Gentle capped dead-reckoning along snapped road heading (max 0.9s / 16m)
+                  const drSec = Math.min(0.9, (elapsed - gpsRender.durMs) / 1000);
+                  const drM = Math.min(16, gpsRender.speedMs * drSec);
+                  const rad = gpsRender.toBearing * Math.PI / 180;
+                  const cosLat = Math.max(0.2, Math.cos(gpsRender.toLat * Math.PI / 180));
+                  rLat = gpsRender.toLat + (Math.cos(rad) * drM) / 111320;
+                  rLng = gpsRender.toLng + (Math.sin(rad) * drM) / (111320 * cosLat);
+                }
+              }
+              gpsRender.curLat = rLat;
+              gpsRender.curLng = rLng;
+              gpsRender.curBearing = rBrg;
+              const dotSrc = map.getSource('gps-dot-src');
+              if (dotSrc) {
+                dotSrc.setData({ type: 'Feature', geometry: { type: 'Point', coordinates: [rLng, rLat] }, properties: {} });
+              }
+              if (state.navActive && state.navRealGps && state.navPuckMarker) {
+                state.navPuckMarker.setLngLat([rLng, rLat]);
+                if (typeof state.navPuckMarker.setRotation === 'function' && Number.isFinite(rBrg)) {
+                  state.navPuckMarker.setRotation(rBrg);
+                }
+              }
+            }
           } catch (_) {}
           gpsPulseRaf = requestAnimationFrame(step);
         };
         gpsPulseRaf = requestAnimationFrame(step);
       }
       document.addEventListener('visibilitychange', () => {
-        if (!document.hidden && state.userPos && state.engine === 'libre') ensureGpsPulseLoop();
+        if (!document.hidden) {
+          if (state.userPos && state.engine === 'libre') ensureGpsPulseLoop();
+          if (keepScreenWanted) setKeepScreenOn(true);
+        }
       });
 
       function updateGpsInfoUI() {
@@ -1986,9 +2348,11 @@
         }
         const iDot = document.getElementById('gps-info-dot');
         const iAcc = document.getElementById('gps-info-acc');
+        const iRoad = document.getElementById('gps-info-road-badge');
         const iProv = document.getElementById('gps-info-provider');
         const iCoords = document.getElementById('gps-info-coords');
         const iTip = document.getElementById('gps-info-tip');
+        const rsBtn = document.getElementById('btn-gps-roadsnap-mode');
         if (iDot && acc != null) {
           iDot.className = acc <= 25
             ? 'w-2.5 h-2.5 rounded-full bg-emerald-500 shrink-0'
@@ -2005,6 +2369,19 @@
             : acc <= 100
             ? 'px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-600 text-[10.5px] font-mono font-bold'
             : 'px-2 py-0.5 rounded-full bg-red-500/15 text-red-600 text-[10.5px] font-mono font-bold';
+        }
+        if (iRoad) {
+          iRoad.classList.toggle('hidden', !state.roadSnap?.active);
+          if (state.roadSnap?.active) {
+            const srcLbl = state.roadSnap.source === 'route' ? 'Di Laluan' : 'Di Jalan';
+            iRoad.textContent = state.roadSnap.distM != null ? `${srcLbl} · ${Math.round(state.roadSnap.distM)}m` : srcLbl;
+          }
+        }
+        if (rsBtn) {
+          rsBtn.textContent = state.roadSnapAlways ? 'Sentiasa' : 'Auto';
+          rsBtn.className = state.roadSnapAlways
+            ? 'px-3 py-1.5 rounded-xl bg-[#007aff] text-white font-bold shrink-0 active:scale-95 transition'
+            : 'px-3 py-1.5 rounded-xl bg-[var(--surface-elev)] sep-all font-bold text-[#007aff] shrink-0 active:scale-95 transition';
         }
         if (iProv) iProv.textContent = state.gpsProvider || 'Safari / Browser GPS';
         if (iCoords && state.userPos) iCoords.textContent = `${state.userPos.lat.toFixed(6)}, ${state.userPos.lng.toFixed(6)}`;
@@ -2068,8 +2445,9 @@
 
       // Unified GPS reading processor (native Android Fused/GNSS + iOS/Web watchPosition)
       let gpsSession = { active: false, fly: false, autoCentered: false, bestAcc: Infinity, startedAt: 0, lockedToast: false };
-      let gpsKalman = null; // { lat, lng, varianceM2, ts, rawLat, rawLng, rawAcc, pendingOutlier }
+      let gpsKalman = null; // { lat, lng, vLat, vLng, varianceM2, ts, rawLat, rawLng, rawAcc, derivedSpeedMs, derivedHeadingDeg, pendingOutlier }
       let lastNativeGpsTs = 0;
+      let autoNavMovingCount = 0;
 
       function processGpsReading(lat, lng, accuracy, heading, speed, ts, provider = 'Safari / Browser GPS', nativeTag = null) {
         const now = Date.now();
@@ -2092,20 +2470,56 @@
         const prev = state.userPos;
         const isFirst = !prev || !gpsKalman;
 
-        // 2D Kalman filter with coarse-to-precise hard reset & 2-fix outlier confirmation
+        let effSpeed = (Number.isFinite(speed) && speed >= 0) ? speed : 0;
+        let effHeading = (Number.isFinite(heading) && heading >= 0) ? heading : null;
+
+        // Velocity-assisted 2D Kalman filter with coarse-to-precise hard reset & 2-fix outlier confirmation
         if (!gpsKalman || (gpsKalman.varianceM2 > 1600 && acc <= 25)) {
           gpsKalman = {
             lat, lng,
+            vLat: 0, vLng: 0,
             varianceM2: Math.max(4, acc * acc),
             ts: now,
             rawLat: lat, rawLng: lng, rawAcc: acc,
+            derivedSpeedMs: effSpeed,
+            derivedHeadingDeg: effHeading,
             pendingOutlier: null
           };
         } else {
           const dtSec = Math.max(0.1, Math.min(30, (now - gpsKalman.ts) / 1000));
-          const qSpeed = (Number.isFinite(speed) && speed > 1.2) ? Math.min(speed * 1.5, 35) : 1.8;
+          const rawStepM = haversineKm(gpsKalman.rawLat, gpsKalman.rawLng, lat, lng) * 1000;
+
+          // Derive speed & course when device doesn't supply them
+          if (!(Number.isFinite(speed) && speed >= 0)) {
+            if (dtSec >= 0.3 && dtSec <= 10 && rawStepM >= 3.0 && !(acc > 25 && rawStepM < acc * 0.4)) {
+              const instSpeed = Math.min(rawStepM / dtSec, 50);
+              gpsKalman.derivedSpeedMs = 0.55 * (gpsKalman.derivedSpeedMs || 0) + 0.45 * instSpeed;
+            } else {
+              gpsKalman.derivedSpeedMs = (gpsKalman.derivedSpeedMs || 0) * 0.4;
+            }
+            effSpeed = gpsKalman.derivedSpeedMs || 0;
+          } else {
+            gpsKalman.derivedSpeedMs = speed;
+          }
+
+          if (!(Number.isFinite(heading) && heading >= 0 && effSpeed >= 1.2)) {
+            if (dtSec >= 0.3 && dtSec <= 10 && rawStepM >= 3.5 && effSpeed >= 1.2) {
+              const rawBrg = calcBearing(gpsKalman.rawLat, gpsKalman.rawLng, lat, lng);
+              gpsKalman.derivedHeadingDeg = gpsKalman.derivedHeadingDeg == null
+                ? rawBrg
+                : lerpAngleDeg(gpsKalman.derivedHeadingDeg, rawBrg, 0.45);
+              effHeading = gpsKalman.derivedHeadingDeg;
+            }
+          } else {
+            gpsKalman.derivedHeadingDeg = heading;
+          }
+
+          // Constant-velocity prediction ONLY when moving (stationary stays identical to v2.7)
+          const predLat = (effSpeed >= 1.5 && dtSec <= 5) ? gpsKalman.lat + (gpsKalman.vLat || 0) * dtSec : gpsKalman.lat;
+          const predLng = (effSpeed >= 1.5 && dtSec <= 5) ? gpsKalman.lng + (gpsKalman.vLng || 0) * dtSec : gpsKalman.lng;
+          const qSpeed = effSpeed > 1.2 ? Math.min(effSpeed * 1.5, 35) : 1.8;
           const predVar = gpsKalman.varianceM2 + dtSec * qSpeed * qSpeed;
-          const distM = haversineKm(gpsKalman.lat, gpsKalman.lng, lat, lng) * 1000;
+          const distM = haversineKm(predLat, predLng, lat, lng) * 1000;
           const innovStd = Math.sqrt(predVar + acc * acc);
 
           if (distM > Math.max(35, innovStd * 3.5) && dtSec < 15) {
@@ -2117,9 +2531,12 @@
               // Confirmed jump: hard-snap filter to new cluster
               gpsKalman = {
                 lat, lng,
+                vLat: 0, vLng: 0,
                 varianceM2: Math.max(4, acc * acc),
                 ts: now,
                 rawLat: lat, rawLng: lng, rawAcc: acc,
+                derivedSpeedMs: effSpeed,
+                derivedHeadingDeg: effHeading,
                 pendingOutlier: null
               };
             } else {
@@ -2128,11 +2545,22 @@
               return;
             }
           } else {
+            const prevKfLat = gpsKalman.lat;
+            const prevKfLng = gpsKalman.lng;
             const R = Math.max(4, acc * acc);
             const K = predVar / (predVar + R);
-            gpsKalman.lat += K * (lat - gpsKalman.lat);
-            gpsKalman.lng += K * (lng - gpsKalman.lng);
+            gpsKalman.lat = predLat + K * (lat - predLat);
+            gpsKalman.lng = predLng + K * (lng - predLng);
             gpsKalman.varianceM2 = (1 - K) * predVar;
+            if (effSpeed >= 1.5 && dtSec >= 0.25 && dtSec <= 6) {
+              const nvLat = (gpsKalman.lat - prevKfLat) / dtSec;
+              const nvLng = (gpsKalman.lng - prevKfLng) / dtSec;
+              gpsKalman.vLat = 0.55 * (gpsKalman.vLat || 0) + 0.45 * nvLat;
+              gpsKalman.vLng = 0.55 * (gpsKalman.vLng || 0) + 0.45 * nvLng;
+            } else {
+              gpsKalman.vLat = 0;
+              gpsKalman.vLng = 0;
+            }
             gpsKalman.ts = now;
             gpsKalman.rawLat = lat;
             gpsKalman.rawLng = lng;
@@ -2147,18 +2575,86 @@
         const filteredAcc = Math.max(3, Math.round(Math.min(acc, Math.sqrt(gpsKalman.varianceM2))));
 
         state.gpsProvider = provider;
+        state.speedMs = effSpeed;
         gpsSession.bestAcc = Math.min(gpsSession.bestAcc, filteredAcc);
         state.userPos = {
           lat: useLat,
           lng: useLng,
-          heading: Number.isFinite(heading) && heading >= 0 ? heading : null,
-          speed: Number.isFinite(speed) && speed >= 0 ? speed : null
+          heading: effHeading,
+          speed: effSpeed
         };
         state.gpsAccuracyM = filteredAcc;
         state.gpsRawAccuracyM = Math.round(acc);
         lastKnownPos = { lat: useLat, lng: useLng, acc: filteredAcc, ts: now };
         localStorage.setItem('jalanje_last_pos', JSON.stringify(lastKnownPos));
-        updateGpsMarker(useLat, useLng, filteredAcc);
+
+        // Auto-switch active nav into GPS Sebenar after 2 consecutive moving fixes
+        if (state.navActive && !state.navRealGps) {
+          if (effSpeed >= 3.0) {
+            autoNavMovingCount++;
+            if (autoNavMovingCount >= 2) {
+              autoNavMovingCount = 0;
+              toggleNavGpsMode(true);
+              showToast('Pemanduan dikesan — Mod GPS Sebenar aktif');
+            }
+          } else {
+            autoNavMovingCount = 0;
+          }
+        }
+
+        // On-Road Precision Map-Matching (stays OFF when stationary indoors unless roadSnapAlways is enabled)
+        let dispLat = useLat;
+        let dispLng = useLng;
+        let dispBearing = effHeading;
+        let roadMatched = false;
+
+        if (state.navActive && state.navRealGps && state.navCoords.length >= 2) {
+          const rSnap = snapToActiveRoute(useLat, useLng, effHeading, effSpeed, filteredAcc);
+          if (rSnap.snapped) {
+            state.offRouteCount = 0;
+            dispLat = rSnap.lat;
+            dispLng = rSnap.lng;
+            dispBearing = rSnap.bearing;
+            roadMatched = true;
+            state.roadSnap = { active: true, distM: rSnap.distM, source: 'route', roadClass: 'route', lat: rSnap.lat, lng: rSnap.lng, bearing: rSnap.bearing };
+            state.navDistM = rSnap.cumM;
+            updateNavHud();
+          } else {
+            state.roadSnap = { active: false, distM: rSnap.distM, source: null, roadClass: null, lat: null, lng: null, bearing: null };
+            if (rSnap.distM > 45) {
+              state.offRouteCount = (state.offRouteCount || 0) + 1;
+              if (state.offRouteCount >= 2 && (now - state.lastRerouteTs) > 8000 && !state.routeFetching && state.destStops.length) {
+                triggerLiveReroute(useLat, useLng);
+              }
+            } else {
+              state.offRouteCount = 0;
+            }
+          }
+        } else if (effSpeed >= 2.0 || state.roadSnapAlways) {
+          const vSnap = snapToVectorRoad(useLat, useLng, effHeading, effSpeed, filteredAcc);
+          if (vSnap.snapped) {
+            dispLat = vSnap.lat;
+            dispLng = vSnap.lng;
+            dispBearing = vSnap.bearing;
+            roadMatched = true;
+            state.roadSnap = { active: true, distM: vSnap.distM, source: 'vector', roadClass: vSnap.roadClass, lat: vSnap.lat, lng: vSnap.lng, bearing: vSnap.bearing };
+          } else if (osrmSnapState.lat != null && (now - osrmSnapState.ts) < 5000 && haversineKm(useLat, useLng, osrmSnapState.lat, osrmSnapState.lng) * 1000 <= 30) {
+            dispLat = osrmSnapState.lat;
+            dispLng = osrmSnapState.lng;
+            roadMatched = true;
+            state.roadSnap = { active: true, distM: osrmSnapState.distM, source: 'osrm', roadClass: 'road', lat: dispLat, lng: dispLng, bearing: effHeading };
+          } else {
+            state.roadSnap = { active: false, distM: null, source: null, roadClass: null, lat: null, lng: null, bearing: null };
+            if (effSpeed >= 2.5 || state.roadSnapAlways) requestOsrmRoadSnap(useLat, useLng, filteredAcc);
+          }
+        } else {
+          state.roadSnap = { active: false, distM: null, source: null, roadClass: null, lat: null, lng: null, bearing: null };
+        }
+
+        // Update WebGL/Google markers & smooth 60 fps glide target
+        updateGpsMarker(dispLat, dispLng, filteredAcc);
+        setGpsRenderTarget(dispLat, dispLng, dispBearing, effSpeed, roadMatched, isFirst || movedM > 120);
+        updateSpeedPill();
         resolveGpsWaiters(state.userPos);
 
         if (!state.origin) {
@@ -2170,22 +2666,28 @@
           }
         }
 
-        // Support Android Native GPS during active turn-by-turn navigation
+        // Active real-GPS navigation puck + speed-adaptive driving camera
         if (state.navActive && state.navRealGps) {
           if (state.engine === 'google' && gmap && state.gNavPuck) {
-            state.gNavPuck.setPosition({ lat: useLat, lng: useLng });
-            gmap.panTo({ lat: useLat, lng: useLng });
+            state.gNavPuck.setPosition({ lat: dispLat, lng: dispLng });
+            if (Number.isFinite(dispBearing)) {
+              state.gNavPuck.setIcon({ path: google.maps.SymbolPath.FORWARD_CLOSED_ARROW, scale: 6, fillColor: '#007aff', fillOpacity: 1, strokeColor: '#ffffff', strokeWeight: 2, rotation: dispBearing });
+            }
+            gmap.panTo({ lat: dispLat, lng: dispLng });
           } else {
-            state.navPuckMarker?.setLngLat([useLng, useLat]);
-            map.easeTo({ center: [useLng, useLat], bearing: (Number.isFinite(heading) && heading >= 0) ? heading : map.getBearing(), pitch: 58, zoom: 16.8, duration: 400 });
+            const navZoom = effSpeed > 21 ? 15.8 : effSpeed > 11 ? 16.6 : 17.5;
+            state.navPuckMarker?.setLngLat([dispLng, dispLat]);
+            if (state.navPuckMarker && typeof state.navPuckMarker.setRotation === 'function' && Number.isFinite(dispBearing)) {
+              state.navPuckMarker.setRotation(dispBearing);
+            }
+            map.easeTo({
+              center: [dispLng, dispLat],
+              bearing: Number.isFinite(dispBearing) ? dispBearing : map.getBearing(),
+              pitch: 58,
+              zoom: navZoom,
+              duration: 420
+            });
           }
-          let bestI = 0, bestD = Infinity;
-          for (let i = 0; i < state.navCoords.length; i += 2) {
-            const d = haversineKm(useLat, useLng, state.navCoords[i].lat, state.navCoords[i].lng);
-            if (d < bestD) { bestD = d; bestI = i; }
-          }
-          state.navDistM = state.navCoords[bestI]?.cumM || 0;
-          updateNavHud();
         }
 
         // Auto-refresh open directions when fresh GPS arrives or shifts meaningfully
@@ -2196,10 +2698,36 @@
           }
         }
 
-        if (gpsSession.fly && (!gpsSession.autoCentered || (gpsSession.autoCentered && filteredAcc <= 25 && movedM > 40))) {
+        // Follow-Me / Heading-Up free-drive camera (cancelled cleanly on manual dragstart)
+        if (!state.navActive && state.followMode !== 'off') {
+          if (state.followMode === 'heading') {
+            const camZoom = effSpeed > 20 ? 15.8 : effSpeed > 11 ? 16.6 : 17.5;
+            if (state.engine === 'google' && gmap) {
+              gmap.panTo({ lat: dispLat, lng: dispLng });
+              gmap.setTilt(45);
+              if (Number.isFinite(dispBearing)) gmap.setHeading(dispBearing);
+            } else {
+              map.easeTo({
+                center: [dispLng, dispLat],
+                bearing: Number.isFinite(dispBearing) ? dispBearing : map.getBearing(),
+                pitch: 48,
+                zoom: camZoom,
+                duration: 420
+              });
+            }
+          } else {
+            if (state.engine === 'google' && gmap) {
+              gmap.panTo({ lat: dispLat, lng: dispLng });
+            } else if (!gpsSession.autoCentered || movedM > 2 || gpsSession.fly) {
+              gpsSession.autoCentered = true;
+              const targetZoom = filteredAcc <= 25 ? Math.max(map.getZoom(), 17) : filteredAcc <= 80 ? 15.8 : 14.5;
+              map.easeTo({ center: [dispLng, dispLat], zoom: targetZoom, duration: 420 });
+            }
+          }
+        } else if (gpsSession.fly && (!gpsSession.autoCentered || (gpsSession.autoCentered && filteredAcc <= 25 && movedM > 40))) {
           gpsSession.autoCentered = true;
           const targetZoom = filteredAcc <= 25 ? 17 : filteredAcc <= 80 ? 15.8 : 14.5;
-          flyToPoint(useLat, useLng, targetZoom);
+          flyToPoint(dispLat, dispLng, targetZoom);
         }
 
         if (filteredAcc <= 20) {
@@ -2225,7 +2753,15 @@
         dotSrc: (map.getSource('gps-dot-src') && map.getSource('gps-dot-src')._data) || null,
         hasDotLayer: !!map.getLayer('gps-dot-core'),
         dotPx: (state.userPos && state.engine === 'libre') ? map.project([state.userPos.lng, state.userPos.lat]) : null,
-        hasDomGpsMarker: !!document.querySelector('.gps-dot-wrap')
+        hasDomGpsMarker: !!document.querySelector('.gps-dot-wrap'),
+        followMode: state.followMode,
+        roadSnap: state.roadSnap ? { ...state.roadSnap } : null,
+        roadSnapAlways: state.roadSnapAlways,
+        speedKmh: Math.round((state.speedMs || 0) * 3.6),
+        navRealGps: state.navRealGps,
+        navDistM: state.navDistM,
+        offRouteCount: state.offRouteCount,
+        rerouteCount: state.rerouteCount
       });
 
       let gpsFixWaiters = [];
@@ -2811,9 +3347,19 @@
           if (state.navPuckMarker) state.navPuckMarker.remove();
           const el = document.createElement('div'); el.className = 'nav-puck';
           el.innerHTML = `<div class="nav-puck-circle"><svg class="w-5 h-5 text-[#007aff]" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2L4.5 20.29l.71.71L12 18l6.79 3 .71-.71z"/></svg></div>`;
-          state.navPuckMarker = new maplibregl.Marker({ element: el, anchor: 'center' }).setLngLat([startPt.lng, startPt.lat]).addTo(map);
+          state.navPuckMarker = new maplibregl.Marker({ element: el, anchor: 'center', pitchAlignment: 'map', rotationAlignment: 'map' })
+            .setLngLat([startPt.lng, startPt.lat])
+            .setRotation(startPt.bearing || 0)
+            .addTo(map);
           map.easeTo({ center: [startPt.lng, startPt.lat], zoom: 16.6, pitch: 58, bearing: startPt.bearing, duration: 900 });
         }
+
+        autoNavMovingCount = 0;
+        state.offRouteCount = 0;
+        setKeepScreenOn(true);
+        if (!gpsSession.active || state.gpsRefineWatchId == null) locateUser(false);
+        if (state.userPos && (state.userPos.speed || 0) >= 2.0) toggleNavGpsMode(true);
+        updateSpeedPill();
 
         updateNavHud();
         if (state.navAnimId) cancelAnimationFrame(state.navAnimId);
@@ -2829,12 +3375,24 @@
         if (state.gNavPuck) { state.gNavPuck.setMap(null); state.gNavPuck = null; }
         if (state.gpsWatchId != null) { navigator.geolocation.clearWatch(state.gpsWatchId); state.gpsWatchId = null; }
         state.navRealGps = false;
-        document.getElementById('btn-nav-trackmode').textContent = 'Simulasi';
+        state.offRouteCount = 0;
+        autoNavMovingCount = 0;
+        state.roadSnap = { active: false, distM: null, source: null, roadClass: null, lat: null, lng: null, bearing: null };
+        setKeepScreenOn(state.followMode === 'heading');
+        const trBtn = document.getElementById('btn-nav-trackmode');
+        if (trBtn) {
+          trBtn.textContent = 'Simulasi';
+          trBtn.classList.remove('bg-[#007aff]', 'text-white');
+          trBtn.classList.add('bg-[var(--surface)]', 'sep-all');
+        }
+        document.getElementById('btn-nav-play').classList.remove('hidden');
+        document.getElementById('btn-nav-speed').classList.remove('hidden');
         document.getElementById('nav-top-hud').classList.add('hidden');
         document.getElementById('nav-bottom-hud').classList.add('hidden');
         document.getElementById('top-chrome').classList.remove('hidden');
         document.getElementById('tab-dock').classList.remove('hidden');
         document.getElementById('map-controls').style.top = 'calc(126px + env(safe-area-inset-top))';
+        updateSpeedPill();
         fitActiveRoute();
       }
 
@@ -2894,6 +3452,9 @@
             gmap.panTo({ lat: pt.lat, lng: pt.lng });
           } else {
             state.navPuckMarker?.setLngLat([pt.lng, pt.lat]);
+            if (state.navPuckMarker && typeof state.navPuckMarker.setRotation === 'function') {
+              state.navPuckMarker.setRotation(pt.bearing);
+            }
             map.easeTo({ center: [pt.lng, pt.lat], bearing: pt.bearing, pitch: state.is3D ? 60 : 54, zoom: 16.6, duration: 180, easing: t => t });
           }
           updateNavHud();
@@ -2901,34 +3462,38 @@
         state.navAnimId = requestAnimationFrame(navLoop);
       }
 
-      function toggleNavGpsMode() {
-        state.navRealGps = !state.navRealGps;
+      function toggleNavGpsMode(forceState = null) {
+        const next = (typeof forceState === 'boolean') ? forceState : !state.navRealGps;
+        state.navRealGps = next;
+        state.offRouteCount = 0;
+        if (state.gpsWatchId != null) { navigator.geolocation.clearWatch(state.gpsWatchId); state.gpsWatchId = null; }
         const btn = document.getElementById('btn-nav-trackmode');
+        const playBtn = document.getElementById('btn-nav-play');
+        const spdBtn = document.getElementById('btn-nav-speed');
         if (state.navRealGps) {
-          if (!navigator.geolocation) { state.navRealGps = false; showToast('GPS tidak tersedia'); return; }
-          btn.textContent = 'GPS Sebenar'; btn.classList.add('bg-[#007aff]', 'text-white');
-          state.gpsWatchId = navigator.geolocation.watchPosition(pos => {
-            const { latitude: lat, longitude: lng, heading } = pos.coords;
-            state.userPos = { lat, lng };
-            if (state.engine === 'google' && gmap && state.gNavPuck) {
-              state.gNavPuck.setPosition({ lat, lng });
-              gmap.panTo({ lat, lng });
-            } else {
-              state.navPuckMarker?.setLngLat([lng, lat]);
-              map.easeTo({ center: [lng, lat], bearing: heading || map.getBearing(), pitch: 58, zoom: 16.8, duration: 400 });
+          btn.textContent = 'GPS Sebenar';
+          btn.classList.remove('bg-[var(--surface)]', 'sep-all');
+          btn.classList.add('bg-[#007aff]', 'text-white');
+          playBtn?.classList.add('hidden');
+          spdBtn?.classList.add('hidden');
+          if (!gpsSession.active || state.gpsRefineWatchId == null) locateUser(false);
+          if (state.userPos) {
+            const snap = snapToActiveRoute(state.userPos.lat, state.userPos.lng, state.userPos.heading, state.speedMs || 0, state.gpsAccuracyM || 15);
+            if (snap.snapped) {
+              state.navDistM = snap.cumM;
+              state.roadSnap = { active: true, distM: snap.distM, source: 'route', roadClass: 'route', lat: snap.lat, lng: snap.lng, bearing: snap.bearing };
+              updateNavHud();
             }
-            let bestI = 0, bestD = Infinity;
-            for (let i = 0; i < state.navCoords.length; i += 2) {
-              const d = haversineKm(lat, lng, state.navCoords[i].lat, state.navCoords[i].lng);
-              if (d < bestD) { bestD = d; bestI = i; }
-            }
-            state.navDistM = state.navCoords[bestI]?.cumM || 0;
-            updateNavHud();
-          }, () => showToast('Isyarat GPS lemah — kembali ke Simulasi'), { enableHighAccuracy: true });
+          }
         } else {
-          if (state.gpsWatchId != null) { navigator.geolocation.clearWatch(state.gpsWatchId); state.gpsWatchId = null; }
-          btn.textContent = 'Simulasi'; btn.classList.remove('bg-[#007aff]', 'text-white');
+          btn.textContent = 'Simulasi';
+          btn.classList.remove('bg-[#007aff]', 'text-white');
+          btn.classList.add('bg-[var(--surface)]', 'sep-all');
+          playBtn?.classList.remove('hidden');
+          spdBtn?.classList.remove('hidden');
+          state.roadSnap = { active: false, distM: null, source: null, roadClass: null, lat: null, lng: null, bearing: null };
         }
+        updateSpeedPill();
       }
 
       // ================================================================
@@ -3457,7 +4022,67 @@
             }).catch(() => {});
           } catch (_) {}
         }
-        locateUser(true);
+        if (state.followMode === 'off') {
+          setFollowMode('follow');
+          if (!state.userPos) {
+            locateUser(true);
+          } else if (state.engine === 'google' && gmap) {
+            gmap.panTo({ lat: state.userPos.lat, lng: state.userPos.lng });
+            gmap.setZoom(Math.max(gmap.getZoom() || 14, 17));
+          } else {
+            const p = state.roadSnap?.active ? [state.roadSnap.lng, state.roadSnap.lat] : [state.userPos.lng, state.userPos.lat];
+            map.easeTo({ center: p, zoom: Math.max(map.getZoom(), 17.2), duration: 450 });
+          }
+        } else if (state.followMode === 'follow') {
+          setFollowMode('heading');
+          const hdg = getActiveHeading();
+          if (state.userPos) {
+            if (state.engine === 'google' && gmap) {
+              gmap.panTo({ lat: state.userPos.lat, lng: state.userPos.lng });
+              gmap.setTilt(45);
+              if (Number.isFinite(hdg)) gmap.setHeading(hdg);
+            } else {
+              const p = state.roadSnap?.active ? [state.roadSnap.lng, state.roadSnap.lat] : [state.userPos.lng, state.userPos.lat];
+              map.easeTo({
+                center: p,
+                pitch: 48,
+                zoom: Math.max(map.getZoom(), 17.5),
+                bearing: Number.isFinite(hdg) ? hdg : map.getBearing(),
+                duration: 500
+              });
+            }
+          }
+          showToast('Mod Ikut Arah (Memandu) aktif');
+        } else {
+          setFollowMode('follow');
+          if (state.engine === 'google' && gmap) {
+            gmap.setTilt(state.is3D ? 45 : 0);
+            gmap.setHeading(0);
+          } else {
+            map.easeTo({ pitch: state.is3D ? 56 : 0, bearing: 0, duration: 450 });
+          }
+          showToast('Mod Ikut Lokasi aktif');
+        }
+      };
+      document.getElementById('btn-gps-roadsnap-mode').onclick = () => {
+        state.roadSnapAlways = !state.roadSnapAlways;
+        if (!state.roadSnapAlways && state.speedMs < 2.0 && !state.navActive) {
+          state.roadSnap = { active: false, distM: null, source: null, roadClass: null, lat: null, lng: null, bearing: null };
+          if (state.userPos) {
+            updateGpsMarker(state.userPos.lat, state.userPos.lng, state.gpsAccuracyM);
+            setGpsRenderTarget(state.userPos.lat, state.userPos.lng, state.userPos.heading, state.speedMs, false, true);
+          }
+        } else if (state.roadSnapAlways && state.userPos && !state.navActive) {
+          const vs = snapToVectorRoad(state.userPos.lat, state.userPos.lng, state.userPos.heading, state.speedMs, state.gpsAccuracyM || 15);
+          if (vs.snapped) {
+            state.roadSnap = { active: true, distM: vs.distM, source: 'vector', roadClass: vs.roadClass, lat: vs.lat, lng: vs.lng, bearing: vs.bearing };
+            updateGpsMarker(vs.lat, vs.lng, state.gpsAccuracyM);
+            setGpsRenderTarget(vs.lat, vs.lng, vs.bearing, state.speedMs, true, true);
+          }
+        }
+        updateGpsInfoUI();
+        updateSpeedPill();
+        showToast(state.roadSnapAlways ? 'Kunci ke Jalan: Sentiasa aktif' : 'Kunci ke Jalan: Auto bila memandu');
       };
       document.getElementById('gps-acc-pill').onclick = () => {
         updateGpsInfoUI();
@@ -3593,7 +4218,7 @@
       document.getElementById('btn-nav-skip').onclick = () => { const next = Math.min(state.navSteps.length - 1, state.navLastStepIdx + 1); state.navDistM = (state.navSteps[next]?.distStartM || 0) + 1; updateNavHud(); };
       document.getElementById('btn-nav-mute').onclick = () => { state.voiceEnabled = !state.voiceEnabled; syncVoiceControls(); if (!state.voiceEnabled) stopSpeech(); };
       document.getElementById('btn-nav-repeat').onclick = () => { const st = state.navSteps[Math.max(0, state.navLastStepIdx)]; if (st) speakMalay(translateManeuverToMalay(st), 'nav'); };
-      document.getElementById('btn-nav-trackmode').onclick = toggleNavGpsMode;
+      document.getElementById('btn-nav-trackmode').onclick = () => toggleNavGpsMode();
       document.getElementById('btn-nav-persona').onclick = () => {
         state.voicePersona = state.voicePersona === 'santai' ? 'standard' : 'santai';
         syncVoiceControls();
@@ -3819,9 +4444,9 @@
         let reloadedForSw = false;
         navigator.serviceWorker.addEventListener('controllerchange', () => {
           if (!hadController || reloadedForSw) return;
-          if (sessionStorage.getItem('jalanje_sw_reloaded') === 'v9') return;
+          if (sessionStorage.getItem('jalanje_sw_reloaded') === 'v10') return;
           reloadedForSw = true;
-          sessionStorage.setItem('jalanje_sw_reloaded', 'v9');
+          sessionStorage.setItem('jalanje_sw_reloaded', 'v10');
           location.reload();
         });
         navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).then((reg) => {
