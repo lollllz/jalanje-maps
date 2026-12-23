@@ -1,9 +1,15 @@
-# Jalanje Maps (v2.10 — Silky 60 FPS WebGL GPS Dot & Phase-Locked Driving Camera)
+# Jalanje Maps (v2.11 — Unified GPU Dot+Cone+Halo Shader & Predictive Driving Glide)
 
-A real **Google Maps-style** navigator covering **all of Malaysia** (real 3D buildings & POIs across KL, Penang, Johor Bahru, Ipoh, Melaka, Sabah, Sarawak, Kuantan, Cameron Highlands, Langkawi, and Terengganu) with an **Apple Liquid Glass iOS UI**, **detached floating navbar**, **original J-Route Compass Star pure-SVG logo**, **zero emojis**, **zero-worker WebGL custom shader GPS dot + compass cone**, **velocity-assisted 2D Kalman filter**, **on-road map matching**, **phase-locked 3-state Follow-Me / Heading-Up camera**, **live speedometer**, **auto off-route rerouting**, **Android 12+ Fused GNSS + Wake Lock**, **Malay voice turn-by-turn navigation**, and the **Jalanje 4.5+ unscripted adventure roulette**.
+A real **Google Maps-style** navigator covering **all of Malaysia** (real 3D buildings & POIs across KL, Penang, Johor Bahru, Ipoh, Melaka, Sabah, Sarawak, Kuantan, Cameron Highlands, Langkawi, and Terengganu) with an **Apple Liquid Glass iOS UI**, **detached floating navbar**, **original J-Route Compass Star pure-SVG logo**, **zero emojis**, **unified zero-worker WebGL dot + accuracy ring + heading cone shader**, **velocity-assisted 2D Kalman filter**, **on-road map matching**, **Google-style predictive velocity driving camera**, **live speedometer**, **auto off-route rerouting**, **Android 12+ Fused GNSS + Wake Lock**, **Malay voice turn-by-turn navigation**, and the **Jalanje 4.5+ unscripted adventure roulette**.
 
 - **Live iOS / Web App (PWA):** https://lollllz.github.io/jalanje-maps/ *(Safari → Share → Add to Home Screen)*
-- **Android APK (`v2.10.0`):** Download from [Releases](https://github.com/lollllz/jalanje-maps/releases)
+- **Android APK (`v2.11.0`):** Download from [Releases](https://github.com/lollllz/jalanje-maps/releases)
+
+## What's New in v2.11
+
+- **Unified Single-Shader WebGL Dot, Heading Cone & Accuracy Ring:** Moves the accuracy circle and heading cone into the exact same GPU `CustomLayerInterface` shader (`gps-dot-core`) as the blue dot so all three share one exact `(lat, lng, bearing, acc)` center with **0.00 px** separation at any speed.
+- **Google-Maps Predictive Velocity & On-Rails Route Glide:** Continuously propagates the marker forward at smoothed speed between GPS fixes (along the actual curved route polyline during navigation) with forward-only critically-damped error correction so it never pulses, brakes, or jumps backwards.
+- **Fixed Free-Drive Camera Padding:** Resets stale directions bottom padding (`470 px`) when returning to Follow / Heading-Up mode so the blue dot sits cleanly in the lower-third look-ahead driving frame instead of hiding under the category chips.
 
 ## What's New in v2.10
 

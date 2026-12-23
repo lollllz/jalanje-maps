@@ -1,4 +1,4 @@
-const CACHE_NAME = 'jalanje-maps-v12';
+const CACHE_NAME = 'jalanje-maps-v13';
 const SHELL = [
   './',
   './index.html',
