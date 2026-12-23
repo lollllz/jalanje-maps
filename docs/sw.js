@@ -1,4 +1,4 @@
-const CACHE_NAME = 'jalanje-maps-v6';
+const CACHE_NAME = 'jalanje-maps-v7';
 const SHELL = [
   './',
   './index.html',
@@ -14,7 +14,15 @@ const SHELL = [
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(SHELL)).then(() => self.skipWaiting())
+    caches.open(CACHE_NAME).then((cache) =>
+      Promise.all(
+        SHELL.map((u) =>
+          fetch(u, { cache: 'reload' }).then((resp) => {
+            if (resp && resp.ok) return cache.put(u, resp);
+          }).catch(() => {})
+        )
+      )
+    ).then(() => self.skipWaiting())
   );
 });
 
@@ -32,13 +40,13 @@ self.addEventListener('fetch', (event) => {
   // Let external map tiles, routing, and geocoding APIs go straight to network
   if (url.origin !== self.location.origin) return;
 
-  // Network-first for HTML so updates arrive immediately on iPhone
-  if (event.request.mode === 'navigate' || url.pathname.endsWith('.html')) {
+  // Network-first with no-cache for HTML & SW checks so iPhone Safari gets updates right away
+  if (event.request.mode === 'navigate' || url.pathname.endsWith('.html') || url.pathname.endsWith('/')) {
     event.respondWith(
-      fetch(event.request).then((resp) => {
+      fetch(event.request, { cache: 'no-cache' }).then((resp) => {
         if (resp && resp.status === 200) {
           const clone = resp.clone();
-          caches.open(CACHE_NAME).then((c) => c.put(event.request, clone));
+          caches.open(CACHE_NAME).then((c) => c.put('./index.html', clone));
         }
         return resp;
       }).catch(() => caches.match('./index.html'))

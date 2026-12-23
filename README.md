@@ -1,9 +1,16 @@
-# Jalanje Maps (v2.4 — All Malaysia 3D Buildings, Native Android GPS & Apple Glass UI)
+# Jalanje Maps (v2.5 — 3D Ground-Aligned GPS, Diagnostics & Auto-Updating PWA)
 
-A real **Google Maps-style** navigator covering **all of Malaysia** (real 3D buildings & POIs across KL, Penang, Johor Bahru, Ipoh, Melaka, Sabah, Sarawak, Kuantan, Cameron Highlands, Langkawi, and Terengganu) with an **Apple Liquid Glass iOS UI**, **detached floating navbar**, **original J-Route Compass Star pure-SVG logo**, **zero emojis**, **native Android satellite GPS bridge**, **live `±m` accuracy ring**, **Malay voice turn-by-turn navigation**, and the **Jalanje 4.5+ unscripted adventure roulette**.
+A real **Google Maps-style** navigator covering **all of Malaysia** (real 3D buildings & POIs across KL, Penang, Johor Bahru, Ipoh, Melaka, Sabah, Sarawak, Kuantan, Cameron Highlands, Langkawi, and Terengganu) with an **Apple Liquid Glass iOS UI**, **detached floating navbar**, **original J-Route Compass Star pure-SVG logo**, **zero emojis**, **native Android satellite GPS bridge**, **live `±m` accuracy diagnostics + Satelit 2D roof check**, **Malay voice turn-by-turn navigation**, and the **Jalanje 4.5+ unscripted adventure roulette**.
 
 - **Live iOS / Web App (PWA):** https://lollllz.github.io/jalanje-maps/ *(Safari → Share → Add to Home Screen)*
-- **Android APK (`v2.4.0`):** Download from [Releases](https://github.com/lollllz/jalanje-maps/releases)
+- **Android APK (`v2.5.0`):** Download from [Releases](https://github.com/lollllz/jalanje-maps/releases)
+
+## What's New in v2.5
+
+- **3D Ground-Aligned GPS Dot & Translucent Buildings:** Aligns the pulsing blue GPS dot flat onto the map plane (`pitchAlignment: 'map'`) and lowers 3D building extrusion opacity so tilted views never push the dot visually beside a building.
+- **Stationary Indoor Smoothing:** Inverse-variance (`1 / acc²`) weighted averaging cuts indoor 4G/GPS jitter while snapping immediately when you move.
+- **Clickable `±m` Accuracy Diagnostics:** Tap the accuracy pill to inspect source (`Android Native GPS` / `iPhone Safari GPS`), coordinates, one-tap copy, **Tala Semula**, and **Satelit 2D** top-down roof verification.
+- **Reliable iPhone Auto-Update & Version Badge:** Service worker (`jalanje-maps-v7`) bypasses stale HTTP caches on reload, checks updates on resume, and displays `v2.5.0` + **Semak Kemaskini** in Settings.
 
 ## What's New in v2.1
 
