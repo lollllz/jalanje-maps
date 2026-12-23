@@ -1,9 +1,14 @@
-# Jalanje Maps (v2.11 — Unified GPU Dot+Cone+Halo Shader & Predictive Driving Glide)
+# Jalanje Maps (v2.12 — Rock-Solid Float64 WebGL GPS Dot, Zero Shake)
 
-A real **Google Maps-style** navigator covering **all of Malaysia** (real 3D buildings & POIs across KL, Penang, Johor Bahru, Ipoh, Melaka, Sabah, Sarawak, Kuantan, Cameron Highlands, Langkawi, and Terengganu) with an **Apple Liquid Glass iOS UI**, **detached floating navbar**, **original J-Route Compass Star pure-SVG logo**, **zero emojis**, **unified zero-worker WebGL dot + accuracy ring + heading cone shader**, **velocity-assisted 2D Kalman filter**, **on-road map matching**, **Google-style predictive velocity driving camera**, **live speedometer**, **auto off-route rerouting**, **Android 12+ Fused GNSS + Wake Lock**, **Malay voice turn-by-turn navigation**, and the **Jalanje 4.5+ unscripted adventure roulette**.
+A real **Google Maps-style** navigator covering **all of Malaysia** (real 3D buildings & POIs across KL, Penang, Johor Bahru, Ipoh, Melaka, Sabah, Sarawak, Kuantan, Cameron Highlands, Langkawi, and Terengganu) with an **Apple Liquid Glass iOS UI**, **detached floating navbar**, **original J-Route Compass Star pure-SVG logo**, **zero emojis**, **Float64-precise unified WebGL dot + accuracy ring + heading cone shader**, **velocity-assisted 2D Kalman filter**, **on-road map matching**, **Google-style predictive velocity driving camera**, **live speedometer**, **auto off-route rerouting**, **Android 12+ Fused GNSS + Wake Lock**, **Malay voice turn-by-turn navigation**, and the **Jalanje 4.5+ unscripted adventure roulette**.
 
 - **Live iOS / Web App (PWA):** https://lollllz.github.io/jalanje-maps/ *(Safari → Share → Add to Home Screen)*
-- **Android APK (`v2.11.0`):** Download from [Releases](https://github.com/lollllz/jalanje-maps/releases)
+- **Android APK (`v2.12.0`):** Download from [Releases](https://github.com/lollllz/jalanje-maps/releases)
+
+## What's New in v2.12
+
+- **Fixed Violent Dot Shaking (Float64 Clip-Space Projection):** Moves the WebGL matrix multiply into 64-bit JavaScript before sending relative-to-center clip-space coordinates (`u_centerClip`, `u_dxClip`, `u_dyClip`) to the vertex shader, eliminating the `±4.8 m` (`±16–32 px` at zoom 18–19) IEEE-754 `float32` Mercator quantization shake.
+- **Stationary Anti-Shimmer Guards:** Adds a `< 1.0°` magnetometer dead-band with gentler damping and skips redundant `map.jumpTo()` updates when stationary so map labels, buildings, and the blue dot sit dead steady.
 
 ## What's New in v2.11
 

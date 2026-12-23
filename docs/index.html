@@ -933,7 +933,7 @@
 
         <!-- Version & Cache Refresh -->
         <div class="pt-3 sep-t flex items-center justify-between text-[11px] text-[var(--ink-muted)]">
-          <span>Jalanje Maps <strong id="app-version-label" class="font-mono text-[var(--ink)]">v2.11.0</strong></span>
+          <span>Jalanje Maps <strong id="app-version-label" class="font-mono text-[var(--ink)]">v2.12.0</strong></span>
           <button id="btn-app-update" type="button" class="px-2.5 py-1 rounded-full bg-[var(--surface)] sep-all font-semibold text-[var(--ink)] active:scale-95 transition">Semak Kemaskini</button>
         </div>
       </div>
@@ -1448,17 +1448,18 @@
           type: 'custom',
           renderingMode: '2d',
           onAdd(m, gl) {
+            // Relative-to-center Float64 clip-space vertex shader:
+            // Eliminates the ±4.8m (±16-32px at zoom 18-19) IEEE-754 float32 Mercator shaking bug!
             const vsSource = `
               precision highp float;
               attribute vec2 a_corner;
-              uniform mat4 u_matrix;
-              uniform vec2 u_center;
-              uniform float u_halfMerc;
+              uniform vec4 u_centerClip;
+              uniform vec4 u_dxClip;
+              uniform vec4 u_dyClip;
               varying vec2 v_uv;
               void main() {
                 v_uv = a_corner;
-                vec2 pos = u_center + a_corner * u_halfMerc;
-                gl_Position = u_matrix * vec4(pos, 0.0, 1.0);
+                gl_Position = u_centerClip + a_corner.x * u_dxClip + a_corner.y * u_dyClip;
               }
             `;
             // Unified GPU SDF shader: accuracy ring + heading beam + pulsing dot
@@ -1553,9 +1554,9 @@
             }
             this.program = prog;
             this.aCorner = gl.getAttribLocation(prog, 'a_corner');
-            this.uMatrix = gl.getUniformLocation(prog, 'u_matrix');
-            this.uCenter = gl.getUniformLocation(prog, 'u_center');
-            this.uHalfMerc = gl.getUniformLocation(prog, 'u_halfMerc');
+            this.uCenterClip = gl.getUniformLocation(prog, 'u_centerClip');
+            this.uDxClip = gl.getUniformLocation(prog, 'u_dxClip');
+            this.uDyClip = gl.getUniformLocation(prog, 'u_dyClip');
             this.uHalfPx = gl.getUniformLocation(prog, 'u_halfPx');
             this.uAccPx = gl.getUniformLocation(prog, 'u_accPx');
             this.uAccFillOp = gl.getUniformLocation(prog, 'u_accFillOp');
@@ -1611,17 +1612,28 @@
             const halfMerc = halfPx * pxToMerc;
             if (halfPx <= 0) return;
 
-            const mat = (matrix && matrix.defaultProjectionData && matrix.defaultProjectionData.mainMatrix)
+            const rawMat = (matrix && matrix.defaultProjectionData && matrix.defaultProjectionData.mainMatrix)
               ? matrix.defaultProjectionData.mainMatrix : matrix;
+            // Always prefer 64-bit matrix (Float64Array/Array) to avoid float32 truncation before center cancellation
+            const m = (rawMat && (rawMat instanceof Float64Array || Array.isArray(rawMat)))
+              ? rawMat
+              : ((map.transform && map.transform.mercatorMatrix) ? map.transform.mercatorMatrix : rawMat);
+            const mx = mc.x, my = mc.y;
+            const cx = m[0] * mx + m[4] * my + m[12];
+            const cy = m[1] * mx + m[5] * my + m[13];
+            const cz = m[2] * mx + m[6] * my + m[14];
+            const cw = m[3] * mx + m[7] * my + m[15];
+            const dxx = m[0] * halfMerc, dxy = m[1] * halfMerc, dxz = m[2] * halfMerc, dxw = m[3] * halfMerc;
+            const dyx = m[4] * halfMerc, dyy = m[5] * halfMerc, dyz = m[6] * halfMerc, dyw = m[7] * halfMerc;
             const pulsePhase = (performance.now() % 1800) / 1800;
 
             gl.useProgram(this.program);
             gl.bindBuffer(gl.ARRAY_BUFFER, this.vbo);
             gl.enableVertexAttribArray(this.aCorner);
             gl.vertexAttribPointer(this.aCorner, 2, gl.FLOAT, false, 0, 0);
-            gl.uniformMatrix4fv(this.uMatrix, false, mat);
-            gl.uniform2f(this.uCenter, mc.x, mc.y);
-            gl.uniform1f(this.uHalfMerc, halfMerc);
+            gl.uniform4f(this.uCenterClip, cx, cy, cz, cw);
+            gl.uniform4f(this.uDxClip, dxx, dxy, dxz, dxw);
+            gl.uniform4f(this.uDyClip, dyx, dyy, dyz, dyw);
             gl.uniform1f(this.uHalfPx, halfPx);
             gl.uniform1f(this.uAccPx, accPx);
             gl.uniform1f(this.uAccFillOp, accFillOp);
@@ -2167,7 +2179,8 @@
           compassHeadingDeg = rawHdg;
         } else {
           const diff = ((rawHdg - compassHeadingDeg + 540) % 360) - 180;
-          compassHeadingDeg = (compassHeadingDeg + diff * 0.25 + 360) % 360;
+          if (Math.abs(diff) < 1.0) return;
+          compassHeadingDeg = (compassHeadingDeg + diff * 0.15 + 360) % 360;
         }
         updateHeadingCone(false);
       }
@@ -2672,21 +2685,36 @@
                 // Classic lower-third driving look-ahead (never stuck under the search/category bar!)
                 gpsRender.camPadTop += (260 - gpsRender.camPadTop) * (1 - Math.exp(-dtSec * 6.0));
                 gpsRender.camPadBottom += (105 - gpsRender.camPadBottom) * (1 - Math.exp(-dtSec * 6.0));
-                map.jumpTo({
-                  center: [rLng, rLat],
-                  bearing: gpsRender.camBearing,
-                  pitch: 48,
-                  zoom: gpsRender.camZoom,
-                  padding: { top: gpsRender.camPadTop, bottom: gpsRender.camPadBottom, left: 0, right: 0 }
-                });
+                const curC = map.getCenter();
+                const cDistM = haversineKm(curC.lat, curC.lng, rLat, rLng) * 1000;
+                const bDiff = Math.abs(((map.getBearing() - gpsRender.camBearing + 540) % 360) - 180);
+                const pErr = Math.abs(gpsRender.camPadTop - 260) + Math.abs(gpsRender.camPadBottom - 105);
+                if (gpsRender.smoothSpeedMs >= 0.4 || cDistM > 0.08 || bDiff > 0.25 || Math.abs(map.getZoom() - gpsRender.camZoom) > 0.005 || Math.abs(map.getPitch() - 48) > 0.2 || pErr > 0.5) {
+                  map.jumpTo({
+                    center: [rLng, rLat],
+                    bearing: gpsRender.camBearing,
+                    pitch: 48,
+                    zoom: gpsRender.camZoom,
+                    padding: { top: gpsRender.camPadTop, bottom: gpsRender.camPadBottom, left: 0, right: 0 }
+                  });
+                } else {
+                  map.triggerRepaint();
+                }
               } else if (state.followMode === 'follow') {
                 // Always reset stale directions padding (bottom: 470!) so dot stays centered, not under Hiburan chip
                 gpsRender.camPadTop += (0 - gpsRender.camPadTop) * (1 - Math.exp(-dtSec * 7.0));
                 gpsRender.camPadBottom += (0 - gpsRender.camPadBottom) * (1 - Math.exp(-dtSec * 7.0));
-                map.jumpTo({
-                  center: [rLng, rLat],
-                  padding: { top: gpsRender.camPadTop, bottom: gpsRender.camPadBottom, left: 0, right: 0 }
-                });
+                const curC = map.getCenter();
+                const cDistM = haversineKm(curC.lat, curC.lng, rLat, rLng) * 1000;
+                const pErr = Math.abs(gpsRender.camPadTop) + Math.abs(gpsRender.camPadBottom);
+                if (gpsRender.smoothSpeedMs >= 0.4 || cDistM > 0.08 || pErr > 0.5) {
+                  map.jumpTo({
+                    center: [rLng, rLat],
+                    padding: { top: gpsRender.camPadTop, bottom: gpsRender.camPadBottom, left: 0, right: 0 }
+                  });
+                } else {
+                  map.triggerRepaint();
+                }
               } else {
                 map.triggerRepaint();
               }
@@ -4930,9 +4958,9 @@
         let reloadedForSw = false;
         navigator.serviceWorker.addEventListener('controllerchange', () => {
           if (!hadController || reloadedForSw) return;
-          if (sessionStorage.getItem('jalanje_sw_reloaded') === 'v13') return;
+          if (sessionStorage.getItem('jalanje_sw_reloaded') === 'v14') return;
           reloadedForSw = true;
-          sessionStorage.setItem('jalanje_sw_reloaded', 'v13');
+          sessionStorage.setItem('jalanje_sw_reloaded', 'v14');
           location.reload();
         });
         navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).then((reg) => {
