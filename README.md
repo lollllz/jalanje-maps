@@ -1,9 +1,16 @@
-# Jalanje Maps (v2.6 — GPS-First Directions & Navigation)
+# Jalanje Maps (v2.7 — Precision WebGL GPS, Kalman Filter & Compass Cone)
 
-A real **Google Maps-style** navigator covering **all of Malaysia** (real 3D buildings & POIs across KL, Penang, Johor Bahru, Ipoh, Melaka, Sabah, Sarawak, Kuantan, Cameron Highlands, Langkawi, and Terengganu) with an **Apple Liquid Glass iOS UI**, **detached floating navbar**, **original J-Route Compass Star pure-SVG logo**, **zero emojis**, **native Android satellite GPS bridge**, **live `±m` accuracy diagnostics + Satelit 2D roof check**, **Malay voice turn-by-turn navigation**, and the **Jalanje 4.5+ unscripted adventure roulette**.
+A real **Google Maps-style** navigator covering **all of Malaysia** (real 3D buildings & POIs across KL, Penang, Johor Bahru, Ipoh, Melaka, Sabah, Sarawak, Kuantan, Cameron Highlands, Langkawi, and Terengganu) with an **Apple Liquid Glass iOS UI**, **detached floating navbar**, **original J-Route Compass Star pure-SVG logo**, **zero emojis**, **native Android Fused/GNSS satellite GPS bridge**, **pure WebGL dot with live compass cone**, **2D Kalman filter with outlier rejection**, **live `±m` accuracy diagnostics + Satelit 2D roof check**, **Malay voice turn-by-turn navigation**, and the **Jalanje 4.5+ unscripted adventure roulette**.
 
 - **Live iOS / Web App (PWA):** https://lollllz.github.io/jalanje-maps/ *(Safari → Share → Add to Home Screen)*
-- **Android APK (`v2.6.0`):** Download from [Releases](https://github.com/lollllz/jalanje-maps/releases)
+- **Android APK (`v2.7.0`):** Download from [Releases](https://github.com/lollllz/jalanje-maps/releases)
+
+## What's New in v2.7
+
+- **Pure WebGL MapLibre GPS Dot & Pulse:** Replaces the DOM marker with ground-aligned WebGL `circle` layers (`gps-dot-pulse`, `gps-dot-ring`, `gps-dot-core`) rendered above routes and buildings to eliminate tilt/zoom marker drift.
+- **Live Compass Heading Cone:** Adds a smooth circular-averaged heading beam (`gps-cone-src`) driven by GPS course when moving or device compass (`deviceorientationabsolute` / iOS `webkitCompassHeading`) when stationary.
+- **2D Kalman Filter & Multipath Outlier Rejection:** Smooths position continuously with velocity-aware prediction, hard-resets from coarse to precise fixes, rejects single-fix spikes via 2-fix confirmation, and prevents duplicate Android WebView fixes from fighting native GNSS.
+- **Android Fused GNSS Bridge & Diagnostics:** Prioritizes Android 12+ `FUSED_PROVIDER` and `GPS_PROVIDER` over stale or coarse network fixes, shows filtered vs. raw `±m` accuracy inside **Ketepatan GPS**, and bumps the PWA cache to `jalanje-maps-v9`.
 
 ## What's New in v2.6
 

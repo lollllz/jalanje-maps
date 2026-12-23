@@ -240,9 +240,8 @@
     .poi-marker.route-stop .poi-label { display: block; }
     body.nav-mode .poi-marker:not(.route-stop) { display: none !important; }
 
-    /* Real GPS Blue Dot */
+    /* Real GPS Blue Dot (modal preview pulse kept; map dot is pure WebGL) */
     .gps-dot-wrap {
-      position: relative;
       width: 28px;
       height: 28px;
       display: flex;
@@ -921,7 +920,7 @@
 
         <!-- Version & Cache Refresh -->
         <div class="pt-3 sep-t flex items-center justify-between text-[11px] text-[var(--ink-muted)]">
-          <span>Jalanje Maps <strong id="app-version-label" class="font-mono text-[var(--ink)]">v2.6.0</strong></span>
+          <span>Jalanje Maps <strong id="app-version-label" class="font-mono text-[var(--ink)]">v2.7.0</strong></span>
           <button id="btn-app-update" type="button" class="px-2.5 py-1 rounded-full bg-[var(--surface)] sep-all font-semibold text-[var(--ink)] active:scale-95 transition">Semak Kemaskini</button>
         </div>
       </div>
@@ -1207,6 +1206,7 @@
         activeChip: 'all',
         userPos: null,
         gpsAccuracyM: null,
+        gpsRawAccuracyM: null,
         gpsProvider: null,
         gpsRefineWatchId: null,
         gpsWatchId: null,
@@ -1319,7 +1319,8 @@
       requestAnimationFrame(collapseAttrib);
       map.on('load', collapseAttrib);
 
-      let gpsMarker = null;
+      let lastDotCoords = null;
+      let routeAltClickBound = false;
       let gmap = null;
       let gPlacesService = null;
       let gAutoService = null;
@@ -1355,27 +1356,91 @@
           map.addLayer({ id: 'gps-accuracy-fill', type: 'fill', source: 'gps-accuracy-src', paint: { 'fill-color': '#007aff', 'fill-opacity': 0.18 } });
           map.addLayer({ id: 'gps-accuracy-stroke', type: 'line', source: 'gps-accuracy-src', paint: { 'line-color': '#007aff', 'line-opacity': 0.72, 'line-width': 2 } });
         }
-        if (map.getSource('route-alt-src')) return;
-        map.addSource('route-alt-src', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
-        map.addLayer({ id: 'route-alt-casing', type: 'line', source: 'route-alt-src', layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': '#475569', 'line-width': 9, 'line-opacity': 0.5 } });
-        map.addLayer({ id: 'route-alt-line', type: 'line', source: 'route-alt-src', layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': '#94a3b8', 'line-width': 5.5, 'line-opacity': 0.85 } });
-        map.addSource('route-main-src', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
-        map.addLayer({ id: 'route-main-casing', type: 'line', source: 'route-main-src', layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': '#004ec4', 'line-width': 11, 'line-opacity': 0.92 } });
-        map.addLayer({ id: 'route-main-line', type: 'line', source: 'route-main-src', layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': '#007aff', 'line-width': 7, 'line-opacity': 1 } });
+        if (!map.getSource('gps-cone-src')) {
+          map.addSource('gps-cone-src', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
+          map.addLayer({ id: 'gps-cone-fill', type: 'fill', source: 'gps-cone-src', paint: { 'fill-color': '#007aff', 'fill-opacity': 0.24 } });
+        }
+        if (!map.getSource('route-alt-src')) {
+          map.addSource('route-alt-src', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
+          map.addLayer({ id: 'route-alt-casing', type: 'line', source: 'route-alt-src', layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': '#475569', 'line-width': 9, 'line-opacity': 0.5 } });
+          map.addLayer({ id: 'route-alt-line', type: 'line', source: 'route-alt-src', layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': '#94a3b8', 'line-width': 5.5, 'line-opacity': 0.85 } });
+        }
+        if (!map.getSource('route-main-src')) {
+          map.addSource('route-main-src', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
+          map.addLayer({ id: 'route-main-casing', type: 'line', source: 'route-main-src', layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': '#004ec4', 'line-width': 11, 'line-opacity': 0.92 } });
+          map.addLayer({ id: 'route-main-line', type: 'line', source: 'route-main-src', layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': '#007aff', 'line-width': 7, 'line-opacity': 1 } });
+        }
+        // Pure WebGL GPS dot layers placed AFTER route-main-line so they always stay on top
+        if (!map.getSource('gps-dot-src')) {
+          map.addSource('gps-dot-src', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
+          map.addLayer({
+            id: 'gps-dot-pulse',
+            type: 'circle',
+            source: 'gps-dot-src',
+            paint: {
+              'circle-radius': 14,
+              'circle-color': '#007aff',
+              'circle-opacity': 0.28,
+              'circle-pitch-alignment': 'map'
+            }
+          });
+          map.addLayer({
+            id: 'gps-dot-ring',
+            type: 'circle',
+            source: 'gps-dot-src',
+            paint: {
+              'circle-radius': 9.5,
+              'circle-color': '#ffffff',
+              'circle-stroke-color': 'rgba(15,23,42,0.22)',
+              'circle-stroke-width': 1.5,
+              'circle-pitch-alignment': 'map'
+            }
+          });
+          map.addLayer({
+            id: 'gps-dot-core',
+            type: 'circle',
+            source: 'gps-dot-src',
+            paint: {
+              'circle-radius': 6.5,
+              'circle-color': '#007aff',
+              'circle-pitch-alignment': 'map'
+            }
+          });
+        }
 
-        map.on('click', 'route-alt-line', () => {
-          if (state.routes.length > 1) {
-            state.activeRouteIdx = (state.activeRouteIdx + 1) % state.routes.length;
-            renderRouteOnMap();
-            renderDirPanelSummary();
-          }
-        });
+        if (!routeAltClickBound) {
+          routeAltClickBound = true;
+          map.on('click', 'route-alt-line', () => {
+            if (state.routes.length > 1) {
+              state.activeRouteIdx = (state.activeRouteIdx + 1) % state.routes.length;
+              renderRouteOnMap();
+              renderDirPanelSummary();
+            }
+          });
+        }
       }
 
-      map.on('style.load', () => {
-        ensureRouteLayers();
-        if (state.routes.length && state.engine === 'libre') renderRouteOnMap();
-        if (state.userPos && state.engine === 'libre') updateGpsMarker(state.userPos.lat, state.userPos.lng, state.gpsAccuracyM);
+      let restoringOverlayLayers = false;
+      function restoreOverlayLayers() {
+        if (restoringOverlayLayers || state.engine !== 'libre') return;
+        restoringOverlayLayers = true;
+        try {
+          ensureRouteLayers();
+          if (state.routes.length) renderRouteOnMap();
+          if (state.userPos) updateGpsMarker(state.userPos.lat, state.userPos.lng, state.gpsAccuracyM);
+        } catch (_) {} finally {
+          restoringOverlayLayers = false;
+        }
+      }
+
+      map.on('style.load', restoreOverlayLayers);
+      map.on('styledata', () => {
+        if (restoringOverlayLayers || state.engine !== 'libre') return;
+        try {
+          const style = map.getStyle();
+          if (!style || !Array.isArray(style.layers) || style.layers.length === 0) return;
+          if (!map.getLayer('gps-dot-core')) restoreOverlayLayers();
+        } catch (_) {}
       });
       map.on('rotate', updateCompass);
       map.on('pitch', updateCompass);
@@ -1501,6 +1566,7 @@
         map.resize();
         syncEngineUI();
         renderCuratedMarkers();
+        if (state.userPos) updateGpsMarker(state.userPos.lat, state.userPos.lng, state.gpsAccuracyM);
         if (state.routes.length) renderRouteOnMap();
       }
 
@@ -1767,7 +1833,7 @@
       }
 
       // ================================================================
-      // 7. GPS LOCATION
+      // 7. GPS LOCATION (WebGL Dot, Compass Cone & 2D Kalman Filter)
       // ================================================================
       // Build accurate GeoJSON circle polygon in meters around (lat, lng)
       function makeAccuracyCircleGeoJson(lat, lng, radiusM) {
@@ -1784,14 +1850,134 @@
         return { type: 'Feature', geometry: { type: 'Polygon', coordinates: [ring] } };
       }
 
+      // Build 55-degree live compass heading wedge in meters around (lat, lng)
+      function makeHeadingConeGeoJson(lat, lng, headingDeg, radiusM) {
+        const halfAngle = 27.5;
+        const steps = 20;
+        const r = Math.min(Math.max(radiusM || 20, 16), 75);
+        const latRad = lat * Math.PI / 180;
+        const cosLat = Math.max(0.2, Math.cos(latRad));
+        const ring = [[lng, lat]];
+        for (let i = 0; i <= steps; i++) {
+          const brg = (headingDeg - halfAngle + (i / steps) * (halfAngle * 2)) * Math.PI / 180;
+          const dLat = (r * Math.cos(brg)) / 111320;
+          const dLng = (r * Math.sin(brg)) / (111320 * cosLat);
+          ring.push([lng + dLng, lat + dLat]);
+        }
+        ring.push([lng, lat]);
+        return { type: 'Feature', geometry: { type: 'Polygon', coordinates: [ring] } };
+      }
+
+      // Circular-smoothed live compass heading state
+      let compassHeadingDeg = null;
+      let hasAbsOrientation = false;
+      let compassListenersBound = false;
+      let lastConeHeading = null;
+      let lastConeRenderTs = 0;
+
+      function getActiveHeadingDeg() {
+        const up = state.userPos;
+        if (up && Number.isFinite(up.speed) && up.speed > 1.5 && Number.isFinite(up.heading) && up.heading >= 0) {
+          return up.heading;
+        }
+        return (compassHeadingDeg != null && Number.isFinite(compassHeadingDeg)) ? compassHeadingDeg : null;
+      }
+
+      function updateHeadingCone(force = false) {
+        if (state.engine !== 'libre' || !state.userPos) return;
+        const coneSrc = map.getSource('gps-cone-src');
+        if (!coneSrc) return;
+        const hdg = getActiveHeadingDeg();
+        if (hdg == null || !Number.isFinite(hdg)) {
+          if (lastConeHeading != null || force) {
+            coneSrc.setData({ type: 'FeatureCollection', features: [] });
+            lastConeHeading = null;
+          }
+          return;
+        }
+        const now = Date.now();
+        if (!force && lastConeHeading != null) {
+          const delta = Math.abs(((hdg - lastConeHeading + 540) % 360) - 180);
+          if (delta < 1.5 && (now - lastConeRenderTs) < 250) return;
+        }
+        const coneRadius = Math.min(Math.max((state.gpsAccuracyM || 15) * 1.2, 16), 75);
+        coneSrc.setData(makeHeadingConeGeoJson(state.userPos.lat, state.userPos.lng, hdg, coneRadius));
+        lastConeHeading = hdg;
+        lastConeRenderTs = now;
+      }
+
+      function onDeviceOrientation(e) {
+        if (!e) return;
+        let rawHdg = null;
+        if (typeof e.webkitCompassHeading === 'number' && Number.isFinite(e.webkitCompassHeading)) {
+          rawHdg = e.webkitCompassHeading;
+        } else if (e.type === 'deviceorientationabsolute' || e.absolute === true) {
+          if (e.type === 'deviceorientationabsolute') hasAbsOrientation = true;
+          if (typeof e.alpha === 'number' && Number.isFinite(e.alpha)) {
+            rawHdg = (360 - e.alpha) % 360;
+          }
+        } else if (hasAbsOrientation) {
+          return;
+        }
+        if (rawHdg == null || !Number.isFinite(rawHdg)) return;
+        rawHdg = ((rawHdg % 360) + 360) % 360;
+        if (compassHeadingDeg == null) {
+          compassHeadingDeg = rawHdg;
+        } else {
+          const diff = ((rawHdg - compassHeadingDeg + 540) % 360) - 180;
+          compassHeadingDeg = (compassHeadingDeg + diff * 0.25 + 360) % 360;
+        }
+        updateHeadingCone(false);
+      }
+
+      function bindCompassListeners() {
+        if (compassListenersBound) return;
+        compassListenersBound = true;
+        if ('ondeviceorientationabsolute' in window) {
+          window.addEventListener('deviceorientationabsolute', onDeviceOrientation, true);
+        }
+        window.addEventListener('deviceorientation', onDeviceOrientation, true);
+      }
+      bindCompassListeners();
+
+      // Lightweight requestAnimationFrame pulse loop for WebGL gps-dot-pulse
+      let gpsPulseRaf = null;
+      function ensureGpsPulseLoop() {
+        if (gpsPulseRaf != null) return;
+        if (!state.userPos || state.engine !== 'libre' || document.hidden) return;
+        const step = (ts) => {
+          if (!state.userPos || state.engine !== 'libre' || document.hidden) {
+            gpsPulseRaf = null;
+            return;
+          }
+          try {
+            if (map.getLayer('gps-dot-pulse')) {
+              const phase = (ts % 1800) / 1800;
+              const eased = 1 - Math.pow(1 - phase, 1.5);
+              const radius = 9 + eased * 11; // 9 -> 20
+              const opacity = 0.36 * (1 - eased); // 0.36 -> 0.0
+              map.setPaintProperty('gps-dot-pulse', 'circle-radius', radius);
+              map.setPaintProperty('gps-dot-pulse', 'circle-opacity', opacity);
+            }
+          } catch (_) {}
+          gpsPulseRaf = requestAnimationFrame(step);
+        };
+        gpsPulseRaf = requestAnimationFrame(step);
+      }
+      document.addEventListener('visibilitychange', () => {
+        if (!document.hidden && state.userPos && state.engine === 'libre') ensureGpsPulseLoop();
+      });
+
       function updateGpsInfoUI() {
         const acc = state.gpsAccuracyM;
+        const rawAcc = state.gpsRawAccuracyM;
+        const fmtAcc = (v) => v >= 1000 ? `±${(v / 1000).toFixed(1)}km` : `±${v}m`;
         const pDot = document.getElementById('gps-acc-dot');
         const pTxt = document.getElementById('gps-acc-text');
         const pill = document.getElementById('gps-acc-pill');
         if (pill && pDot && pTxt && acc != null) {
           pill.classList.remove('hidden');
-          pTxt.textContent = acc >= 1000 ? `±${(acc / 1000).toFixed(1)}km` : `±${acc}m`;
+          pTxt.textContent = fmtAcc(acc);
           pDot.className = acc <= 25
             ? 'w-1.5 h-1.5 rounded-full bg-emerald-500'
             : acc <= 100
@@ -1812,7 +1998,8 @@
         }
         if (iAcc && acc != null) {
           const label = acc <= 20 ? 'Tepat' : acc <= 65 ? 'Sederhana' : 'Kasar';
-          iAcc.textContent = `${label} · ${acc >= 1000 ? `±${(acc / 1000).toFixed(1)}km` : `±${acc}m`}`;
+          const rawSuffix = (rawAcc != null && Math.round(rawAcc) !== Math.round(acc)) ? ` (mentah ${fmtAcc(Math.round(rawAcc))})` : '';
+          iAcc.textContent = `${label} · ${fmtAcc(acc)}${rawSuffix}`;
           iAcc.className = acc <= 25
             ? 'px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-600 text-[10.5px] font-mono font-bold'
             : acc <= 100
@@ -1861,18 +2048,11 @@
             }
           }
         } else {
-          if (!gpsMarker) {
-            const el = document.createElement('div');
-            el.className = 'gps-dot-wrap';
-            el.innerHTML = `<div class="gps-dot-pulse"></div><div class="gps-dot-core"></div>`;
-            // Align flat onto the map plane so tilted 3D buildings don't cause parallax shift
-            gpsMarker = new maplibregl.Marker({
-              element: el,
-              anchor: 'center',
-              pitchAlignment: 'map',
-              rotationAlignment: 'map'
-            }).setLngLat([lng, lat]).addTo(map);
-          } else gpsMarker.setLngLat([lng, lat]);
+          const dotSrc = map.getSource('gps-dot-src');
+          if (dotSrc) {
+            lastDotCoords = [lng, lat];
+            dotSrc.setData({ type: 'Feature', geometry: { type: 'Point', coordinates: [lng, lat] }, properties: {} });
+          }
           const accSrc = map.getSource('gps-accuracy-src');
           if (accSrc && state.gpsAccuracyM != null) {
             accSrc.setData(makeAccuracyCircleGeoJson(lat, lng, state.gpsAccuracyM));
@@ -1881,50 +2061,104 @@
               map.setPaintProperty('gps-accuracy-stroke', 'line-color', ringColor);
             } catch (_) {}
           }
+          updateHeadingCone(true);
+          ensureGpsPulseLoop();
         }
       }
 
-      // Unified GPS reading processor (native Android satellite GPS + iOS/Web watchPosition)
+      // Unified GPS reading processor (native Android Fused/GNSS + iOS/Web watchPosition)
       let gpsSession = { active: false, fly: false, autoCentered: false, bestAcc: Infinity, startedAt: 0, lockedToast: false };
-      let gpsSmooth = null; // { lat, lng, acc, ts }
+      let gpsKalman = null; // { lat, lng, varianceM2, ts, rawLat, rawLng, rawAcc, pendingOutlier }
+      let lastNativeGpsTs = 0;
 
-      function processGpsReading(lat, lng, accuracy, heading, speed, ts, provider = 'Safari / Browser GPS') {
-        if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
+      function processGpsReading(lat, lng, accuracy, heading, speed, ts, provider = 'Safari / Browser GPS', nativeTag = null) {
         const now = Date.now();
-        // Reject stale cached positions older than 30s
-        if (ts && (now - ts) > 30000) return;
+        // Prevent Android WebView duplicate fixes from fighting the native GNSS/Fused bridge
+        if (provider === 'Android WebView GPS' && (now - lastNativeGpsTs) < 10000) return;
+
+        // Reject invalid coordinates
+        if (!Number.isFinite(lat) || !Number.isFinite(lng) || (lat === 0 && lng === 0) || Math.abs(lat) > 90 || Math.abs(lng) > 180) return;
+
+        // Reject stale timestamps
+        if (ts && ts > 1e12 && (now - ts) > (gpsKalman ? 15000 : 45000)) return;
+
+        if (nativeTag) lastNativeGpsTs = now;
+
         const acc = Number.isFinite(accuracy) ? Math.max(1, accuracy) : 999;
-        const ageMs = now - (gpsSession.startedAt || now);
+
+        // Reject coarse fallback fixes (>80m) when we already have a recent precise lock
+        if (acc > 80 && gpsKalman && gpsKalman.varianceM2 <= 625 && (now - gpsKalman.ts) < 45000) return;
 
         const prev = state.userPos;
-        const movedM = prev ? haversineKm(prev.lat, prev.lng, lat, lng) * 1000 : Infinity;
+        const isFirst = !prev || !gpsKalman;
 
-        // Accept if: first reading, strictly more accurate, moved meaningfully, or fresh post-settle fix
-        const isFirst = !prev || gpsSession.bestAcc === Infinity;
-        const movedEnough = movedM > Math.max(15, acc * 0.4);
-        const shouldAccept = isFirst || acc <= gpsSession.bestAcc || movedEnough || (ageMs > 12000 && acc <= 65);
-        if (!shouldAccept) return;
-
-        // Light inverse-variance smoothing (1 / acc^2) when stationary indoors to cut jitter
-        let useLat = lat;
-        let useLng = lng;
-        if (!isFirst && gpsSmooth && movedM < 25 && acc <= 45 && gpsSmooth.acc <= 45 && (now - gpsSmooth.ts) < 30000) {
-          const w1 = 1 / (gpsSmooth.acc * gpsSmooth.acc);
-          const w2 = 1 / (acc * acc);
-          useLat = (gpsSmooth.lat * w1 + lat * w2) / (w1 + w2);
-          useLng = (gpsSmooth.lng * w1 + lng * w2) / (w1 + w2);
-          gpsSmooth = { lat: useLat, lng: useLng, acc: Math.min(acc, gpsSmooth.acc * 1.1), ts: now };
+        // 2D Kalman filter with coarse-to-precise hard reset & 2-fix outlier confirmation
+        if (!gpsKalman || (gpsKalman.varianceM2 > 1600 && acc <= 25)) {
+          gpsKalman = {
+            lat, lng,
+            varianceM2: Math.max(4, acc * acc),
+            ts: now,
+            rawLat: lat, rawLng: lng, rawAcc: acc,
+            pendingOutlier: null
+          };
         } else {
-          gpsSmooth = { lat, lng, acc, ts: now };
+          const dtSec = Math.max(0.1, Math.min(30, (now - gpsKalman.ts) / 1000));
+          const qSpeed = (Number.isFinite(speed) && speed > 1.2) ? Math.min(speed * 1.5, 35) : 1.8;
+          const predVar = gpsKalman.varianceM2 + dtSec * qSpeed * qSpeed;
+          const distM = haversineKm(gpsKalman.lat, gpsKalman.lng, lat, lng) * 1000;
+          const innovStd = Math.sqrt(predVar + acc * acc);
+
+          if (distM > Math.max(35, innovStd * 3.5) && dtSec < 15) {
+            if (
+              gpsKalman.pendingOutlier &&
+              (now - gpsKalman.pendingOutlier.ts) < 12000 &&
+              haversineKm(gpsKalman.pendingOutlier.lat, gpsKalman.pendingOutlier.lng, lat, lng) * 1000 <= Math.max(25, acc * 1.5)
+            ) {
+              // Confirmed jump: hard-snap filter to new cluster
+              gpsKalman = {
+                lat, lng,
+                varianceM2: Math.max(4, acc * acc),
+                ts: now,
+                rawLat: lat, rawLng: lng, rawAcc: acc,
+                pendingOutlier: null
+              };
+            } else {
+              // Drop single multipath spike until a second fix confirms it
+              gpsKalman.pendingOutlier = { lat, lng, ts: now };
+              return;
+            }
+          } else {
+            const R = Math.max(4, acc * acc);
+            const K = predVar / (predVar + R);
+            gpsKalman.lat += K * (lat - gpsKalman.lat);
+            gpsKalman.lng += K * (lng - gpsKalman.lng);
+            gpsKalman.varianceM2 = (1 - K) * predVar;
+            gpsKalman.ts = now;
+            gpsKalman.rawLat = lat;
+            gpsKalman.rawLng = lng;
+            gpsKalman.rawAcc = acc;
+            gpsKalman.pendingOutlier = null;
+          }
         }
 
+        const useLat = gpsKalman.lat;
+        const useLng = gpsKalman.lng;
+        const movedM = prev ? haversineKm(prev.lat, prev.lng, useLat, useLng) * 1000 : Infinity;
+        const filteredAcc = Math.max(3, Math.round(Math.min(acc, Math.sqrt(gpsKalman.varianceM2))));
+
         state.gpsProvider = provider;
-        gpsSession.bestAcc = Math.min(gpsSession.bestAcc, acc);
-        state.userPos = { lat: useLat, lng: useLng, heading: Number.isFinite(heading) && heading >= 0 ? heading : null, speed: Number.isFinite(speed) && speed >= 0 ? speed : null };
-        state.gpsAccuracyM = Math.round(acc);
-        lastKnownPos = { lat: useLat, lng: useLng, acc: state.gpsAccuracyM, ts: now };
+        gpsSession.bestAcc = Math.min(gpsSession.bestAcc, filteredAcc);
+        state.userPos = {
+          lat: useLat,
+          lng: useLng,
+          heading: Number.isFinite(heading) && heading >= 0 ? heading : null,
+          speed: Number.isFinite(speed) && speed >= 0 ? speed : null
+        };
+        state.gpsAccuracyM = filteredAcc;
+        state.gpsRawAccuracyM = Math.round(acc);
+        lastKnownPos = { lat: useLat, lng: useLng, acc: filteredAcc, ts: now };
         localStorage.setItem('jalanje_last_pos', JSON.stringify(lastKnownPos));
-        updateGpsMarker(useLat, useLng, acc);
+        updateGpsMarker(useLat, useLng, filteredAcc);
         resolveGpsWaiters(state.userPos);
 
         if (!state.origin) {
@@ -1962,25 +2196,37 @@
           }
         }
 
-        if (gpsSession.fly && (!gpsSession.autoCentered || (gpsSession.autoCentered && acc <= 25 && movedM > 40))) {
+        if (gpsSession.fly && (!gpsSession.autoCentered || (gpsSession.autoCentered && filteredAcc <= 25 && movedM > 40))) {
           gpsSession.autoCentered = true;
-          const targetZoom = acc <= 25 ? 17 : acc <= 80 ? 15.8 : 14.5;
+          const targetZoom = filteredAcc <= 25 ? 17 : filteredAcc <= 80 ? 15.8 : 14.5;
           flyToPoint(useLat, useLng, targetZoom);
         }
 
-        if (acc <= 20) {
+        if (filteredAcc <= 20) {
           if (!gpsSession.lockedToast) {
             gpsSession.lockedToast = true;
-            showToast(`Lokasi tepat (±${Math.round(acc)} m)`);
+            showToast(`Lokasi tepat (±${filteredAcc} m)`);
           }
         } else if (isFirst && gpsSession.fly) {
-          if (acc > 150) {
-            showToast(`Isyarat kasar (±${Math.round(acc)} m) — hidupkan Lokasi Tepat`);
+          if (filteredAcc > 150) {
+            showToast(`Isyarat kasar (±${filteredAcc} m) — hidupkan Lokasi Tepat`);
           } else {
-            showToast(`Lokasi dikesan (±${Math.round(acc)} m) — menala...`);
+            showToast(`Lokasi dikesan (±${filteredAcc} m) — menala...`);
           }
         }
       }
+
+      window.__jalanjeGpsDebug = () => ({
+        userPos: state.userPos,
+        acc: state.gpsAccuracyM,
+        rawAcc: state.gpsRawAccuracyM,
+        kf: gpsKalman ? { ...gpsKalman } : null,
+        dotCoords: lastDotCoords,
+        dotSrc: (map.getSource('gps-dot-src') && map.getSource('gps-dot-src')._data) || null,
+        hasDotLayer: !!map.getLayer('gps-dot-core'),
+        dotPx: (state.userPos && state.engine === 'libre') ? map.project([state.userPos.lng, state.userPos.lat]) : null,
+        hasDomGpsMarker: !!document.querySelector('.gps-dot-wrap')
+      });
 
       let gpsFixWaiters = [];
       function resolveGpsWaiters(pos) {
@@ -2039,13 +2285,25 @@
         });
       }
 
-      window.onNativeGpsFix = (lat, lng, acc, bearing, speed, ts) => {
-        processGpsReading(lat, lng, acc, bearing, speed, ts, 'Android Native GPS');
+      window.onNativeGpsFix = (lat, lng, acc, bearing, speed, ts, tag) => {
+        const provider = tag === 'gps'
+          ? 'Android Native GNSS'
+          : tag === 'fused'
+          ? 'Android Fused GPS'
+          : tag === 'network'
+          ? 'Android Network GPS'
+          : 'Android Native GPS';
+        if (Number.isFinite(lat) && Number.isFinite(lng) && !(lat === 0 && lng === 0) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180) {
+          lastNativeGpsTs = Date.now();
+        }
+        processGpsReading(lat, lng, acc, bearing, speed, ts, provider, tag || null);
       };
 
       function locateUser(fly = true) {
         gpsSession = { active: true, fly, autoCentered: false, bestAcc: Infinity, startedAt: Date.now(), lockedToast: false };
-        gpsSmooth = null;
+        if (fly || !(gpsKalman && (Date.now() - gpsKalman.ts) < 30000 && gpsKalman.varianceM2 <= 900)) {
+          gpsKalman = null;
+        }
         if (fly) showToast('Menala isyarat GPS tepat...');
 
         // Prefer native Android satellite GPS bridge when running inside APK
@@ -3160,7 +3418,7 @@
         card.onclick = () => {
           state.mapStyle = card.dataset.style;
           if (state.engine === 'google') applyGoogleMapStyle(state.mapStyle);
-          else map.setStyle(getLibreStyleSpec(state.mapStyle));
+          else map.setStyle(getLibreStyleSpec(state.mapStyle), { diff: false });
           syncUiTheme(state.mapStyle);
           document.getElementById('layers-sheet').classList.add('hidden');
         };
@@ -3191,7 +3449,16 @@
         if (state.engine === 'google' && gmap) gmap.setTilt(state.is3D ? 45 : 0);
         else map.easeTo({ pitch: state.is3D ? 56 : 0, duration: 550 });
       };
-      document.getElementById('btn-gps').onclick = () => locateUser(true);
+      document.getElementById('btn-gps').onclick = () => {
+        if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
+          try {
+            DeviceOrientationEvent.requestPermission().then((res) => {
+              if (res === 'granted') bindCompassListeners();
+            }).catch(() => {});
+          } catch (_) {}
+        }
+        locateUser(true);
+      };
       document.getElementById('gps-acc-pill').onclick = () => {
         updateGpsInfoUI();
         document.getElementById('layers-sheet').classList.add('hidden');
@@ -3225,7 +3492,7 @@
             gmap.setZoom(18);
           }
         } else {
-          map.setStyle(getLibreStyleSpec('satellite'));
+          map.setStyle(getLibreStyleSpec('satellite'), { diff: false });
           const center = state.userPos ? [state.userPos.lng, state.userPos.lat] : map.getCenter();
           map.easeTo({ center, pitch: 0, bearing: 0, zoom: Math.max(map.getZoom(), 17.8), duration: 450 });
         }
@@ -3552,9 +3819,9 @@
         let reloadedForSw = false;
         navigator.serviceWorker.addEventListener('controllerchange', () => {
           if (!hadController || reloadedForSw) return;
-          if (sessionStorage.getItem('jalanje_sw_reloaded') === 'v8') return;
+          if (sessionStorage.getItem('jalanje_sw_reloaded') === 'v9') return;
           reloadedForSw = true;
-          sessionStorage.setItem('jalanje_sw_reloaded', 'v8');
+          sessionStorage.setItem('jalanje_sw_reloaded', 'v9');
           location.reload();
         });
         navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).then((reg) => {

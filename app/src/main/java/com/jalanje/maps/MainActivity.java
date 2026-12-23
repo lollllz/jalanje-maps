@@ -10,8 +10,10 @@ import android.location.Location;
 import android.location.LocationListener;
 import android.location.LocationManager;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.Looper;
+import android.os.SystemClock;
 import android.speech.tts.TextToSpeech;
 import android.webkit.GeolocationPermissions;
 import android.webkit.JavascriptInterface;
@@ -36,7 +38,7 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
     private final LocationListener nativeLocationListener = new LocationListener() {
         @Override
         public void onLocationChanged(Location loc) {
-            if (loc == null) return;
+            if (loc == null || getAgeMs(loc) > 15_000L) return;
             if (isBetterLocation(loc, bestLocation)) {
                 bestLocation = loc;
                 dispatchNativeLocation(loc);
@@ -47,20 +49,48 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
         @Override public void onProviderDisabled(String provider) {}
     };
 
+    private long getAgeMs(Location loc) {
+        if (loc == null) return Long.MAX_VALUE;
+        long elapsedNanos = loc.getElapsedRealtimeNanos();
+        if (elapsedNanos != 0L) {
+            return (SystemClock.elapsedRealtimeNanos() - elapsedNanos) / 1_000_000L;
+        }
+        return System.currentTimeMillis() - loc.getTime();
+    }
+
+    private boolean isHighQualityProvider(String provider) {
+        return LocationManager.GPS_PROVIDER.equals(provider)
+            || (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && LocationManager.FUSED_PROVIDER.equals(provider));
+    }
+
     private boolean isBetterLocation(Location candidate, Location current) {
         if (current == null) return true;
-        long timeDelta = candidate.getTime() - current.getTime();
-        boolean isSignificantlyNewer = timeDelta > 20_000;
-        boolean isSignificantlyOlder = timeDelta < -20_000;
-        if (isSignificantlyNewer) return true;
-        if (isSignificantlyOlder) return false;
+        long candElapsed = candidate.getElapsedRealtimeNanos();
+        long currElapsed = current.getElapsedRealtimeNanos();
+        long timeDeltaMs;
+        if (candElapsed != 0L && currElapsed != 0L) {
+            timeDeltaMs = (candElapsed - currElapsed) / 1_000_000L;
+        } else {
+            timeDeltaMs = candidate.getTime() - current.getTime();
+        }
+        if (timeDeltaMs < -10_000L) return false;
 
-        int accDelta = (int) (candidate.getAccuracy() - current.getAccuracy());
-        boolean isMoreAccurate = accDelta < 0;
-        boolean isNewer = timeDelta > 0;
-        boolean isNotMuchWorse = accDelta <= 25;
+        boolean candHQ = isHighQualityProvider(candidate.getProvider());
+        boolean currHQ = isHighQualityProvider(current.getProvider());
+        float candAcc = candidate.hasAccuracy() ? candidate.getAccuracy() : 999f;
+        float currAcc = current.hasAccuracy() ? current.getAccuracy() : 999f;
+
+        if (!candHQ && currHQ && timeDeltaMs < 30_000L && currAcc <= 25f && candAcc > 35f) {
+            return false;
+        }
+        if (candHQ && candAcc <= 50f && timeDeltaMs >= 0L) {
+            return true;
+        }
+        if (timeDeltaMs > 20_000L) return true;
+
+        float accDelta = candAcc - currAcc;
         boolean sameProvider = candidate.getProvider() != null && candidate.getProvider().equals(current.getProvider());
-        return isMoreAccurate || (isNewer && sameProvider && isNotMuchWorse) || (isNewer && accDelta <= 0);
+        return accDelta < 0 || (timeDeltaMs > 0 && sameProvider && accDelta <= 25f);
     }
 
     private void dispatchNativeLocation(Location loc) {
@@ -71,10 +101,19 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
         final float bearing = loc.hasBearing() ? loc.getBearing() : -1f;
         final float speed = loc.hasSpeed() ? loc.getSpeed() : -1f;
         final long ts = loc.getTime();
+        final String provider = loc.getProvider();
+        final String providerTag;
+        if (LocationManager.GPS_PROVIDER.equals(provider)) {
+            providerTag = "gps";
+        } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && LocationManager.FUSED_PROVIDER.equals(provider)) {
+            providerTag = "fused";
+        } else {
+            providerTag = "network";
+        }
         final String js = String.format(
             Locale.US,
-            "window.onNativeGpsFix && window.onNativeGpsFix(%.7f,%.7f,%.1f,%.1f,%.2f,%d);",
-            lat, lng, acc, bearing, speed, ts
+            "window.onNativeGpsFix && window.onNativeGpsFix(%.7f,%.7f,%.1f,%.1f,%.2f,%d,'%s');",
+            lat, lng, acc, bearing, speed, ts, providerTag
         );
         webView.post(() -> webView.evaluateJavascript(js, null));
     }
@@ -92,23 +131,39 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
         stopNativeGps();
         gpsActive = true;
 
-        // Seed with freshest accurate last-known location if recent (< 2 min)
-        Location lastGps = null, lastNet = null;
+        // Seed with highest-quality fresh last-known location (<= 60s)
+        Location lastFused = null, lastGps = null, lastNet = null;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            try { lastFused = locationManager.getLastKnownLocation(LocationManager.FUSED_PROVIDER); } catch (Exception ignored) {}
+        }
         try { lastGps = locationManager.getLastKnownLocation(LocationManager.GPS_PROVIDER); } catch (Exception ignored) {}
         try { lastNet = locationManager.getLastKnownLocation(LocationManager.NETWORK_PROVIDER); } catch (Exception ignored) {}
-        long now = System.currentTimeMillis();
-        if (lastGps != null && (now - lastGps.getTime()) < 120_000) bestLocation = lastGps;
-        if (lastNet != null && (now - lastNet.getTime()) < 120_000 && isBetterLocation(lastNet, bestLocation)) bestLocation = lastNet;
+        if (bestLocation != null && getAgeMs(bestLocation) > 60_000L) {
+            bestLocation = null;
+        }
+        Location[] seeds = { lastFused, lastGps, lastNet };
+        for (Location seed : seeds) {
+            if (seed != null && getAgeMs(seed) <= 60_000L && isBetterLocation(seed, bestLocation)) {
+                bestLocation = seed;
+            }
+        }
         if (bestLocation != null) dispatchNativeLocation(bestLocation);
 
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            try {
+                if (locationManager.isProviderEnabled(LocationManager.FUSED_PROVIDER)) {
+                    locationManager.requestLocationUpdates(LocationManager.FUSED_PROVIDER, 500L, 0f, nativeLocationListener, Looper.getMainLooper());
+                }
+            } catch (Exception ignored) {}
+        }
         try {
             if (locationManager.isProviderEnabled(LocationManager.GPS_PROVIDER)) {
-                locationManager.requestLocationUpdates(LocationManager.GPS_PROVIDER, 1000L, 1f, nativeLocationListener, Looper.getMainLooper());
+                locationManager.requestLocationUpdates(LocationManager.GPS_PROVIDER, 500L, 0f, nativeLocationListener, Looper.getMainLooper());
             }
         } catch (Exception ignored) {}
         try {
             if (locationManager.isProviderEnabled(LocationManager.NETWORK_PROVIDER)) {
-                locationManager.requestLocationUpdates(LocationManager.NETWORK_PROVIDER, 2000L, 5f, nativeLocationListener, Looper.getMainLooper());
+                locationManager.requestLocationUpdates(LocationManager.NETWORK_PROVIDER, 2000L, 0f, nativeLocationListener, Looper.getMainLooper());
             }
         } catch (Exception ignored) {}
     }
