@@ -1,9 +1,15 @@
-# Jalanje Maps (v2.8 — Live Driving Tracking & On-Road Precision Locating)
+# Jalanje Maps (v2.9 — Crisp Nav Puck, Clean Coarse-GPS UI & Manual iPad Pin)
 
 A real **Google Maps-style** navigator covering **all of Malaysia** (real 3D buildings & POIs across KL, Penang, Johor Bahru, Ipoh, Melaka, Sabah, Sarawak, Kuantan, Cameron Highlands, Langkawi, and Terengganu) with an **Apple Liquid Glass iOS UI**, **detached floating navbar**, **original J-Route Compass Star pure-SVG logo**, **zero emojis**, **pure WebGL GPS dot + compass cone**, **velocity-assisted 2D Kalman filter**, **on-road map matching**, **3-state Follow-Me / Heading-Up camera**, **live speedometer**, **auto off-route rerouting**, **Android 12+ Fused GNSS + Wake Lock**, **Malay voice turn-by-turn navigation**, and the **Jalanje 4.5+ unscripted adventure roulette**.
 
 - **Live iOS / Web App (PWA):** https://lollllz.github.io/jalanje-maps/ *(Safari → Share → Add to Home Screen)*
-- **Android APK (`v2.8.0`):** Download from [Releases](https://github.com/lollllz/jalanje-maps/releases)
+- **Android APK (`v2.9.0`):** Download from [Releases](https://github.com/lollllz/jalanje-maps/releases)
+
+## What's New in v2.9
+
+- **Fixed Nav Puck Alignment & Heading Cone:** Immediately synchronizes the navigation puck and forward bearing when switching into `GPS Sebenar`, hides the WebGL blue dot and sideways compass cone during active navigation, and frames the driving camera in the lower third with road look-ahead.
+- **No Red Map Flood or False `DI JALAN` on Coarse Wi-Fi GPS:** Replaces the harsh red accuracy fill with a subtle Apple Blue ring (hidden above `300 m`) and blocks road-snapping / auto-rerouting when accuracy is worse than `65 m` (common on Wi-Fi-only iPads).
+- **Fixed Heading-Up Toggle (`getActiveHeadingDeg`) & Manual Pin Support:** Fixes the `ReferenceError` when cycling into Heading-Up mode, matches spoken/subtitle turn distances to the banner, and adds **Tanda Lokasi Saya di Peta** inside **Ketepatan GPS** for Wi-Fi-only iPads.
 
 ## What's New in v2.8
 

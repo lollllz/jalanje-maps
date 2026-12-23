@@ -929,7 +929,7 @@
 
         <!-- Version & Cache Refresh -->
         <div class="pt-3 sep-t flex items-center justify-between text-[11px] text-[var(--ink-muted)]">
-          <span>Jalanje Maps <strong id="app-version-label" class="font-mono text-[var(--ink)]">v2.8.0</strong></span>
+          <span>Jalanje Maps <strong id="app-version-label" class="font-mono text-[var(--ink)]">v2.9.0</strong></span>
           <button id="btn-app-update" type="button" class="px-2.5 py-1 rounded-full bg-[var(--surface)] sep-all font-semibold text-[var(--ink)] active:scale-95 transition">Semak Kemaskini</button>
         </div>
       </div>
@@ -1022,6 +1022,11 @@
         <span>Satelit 2D</span>
       </button>
     </div>
+
+    <button id="btn-gps-manual-pin" type="button" class="w-full py-2.5 px-3 rounded-2xl bg-[var(--surface)] sep-all text-[11.5px] font-bold flex items-center justify-center gap-1.5 active:scale-95 transition">
+      <svg class="w-3.5 h-3.5 text-[#007aff]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 10c0 7-9 13-9 13S3 17 3 10a9 9 0 1118 0z"/><circle cx="12" cy="10" r="3"/></svg>
+      <span>Tanda Lokasi Saya di Peta</span>
+    </button>
   </div>
 
   <!-- iOS INSTALL BANNER -->
@@ -1235,6 +1240,7 @@
         offRouteCount: 0,
         lastRerouteTs: 0,
         rerouteCount: 0,
+        pickingManualLoc: false,
         selectedPlace: null,
         droppedMarker: null,
         poiMarkers: [],
@@ -1477,7 +1483,12 @@
         state.poiMarkers.forEach(({ el }) => z < 15.8 ? el.classList.add('muted-label') : el.classList.remove('muted-label'));
       });
       map.on('click', (e) => {
-        if (state.navActive || state.engine !== 'libre') return;
+        if (state.engine !== 'libre') return;
+        if (state.pickingManualLoc && e.lngLat) {
+          applyManualLocation(e.lngLat.lat, e.lngLat.lng);
+          return;
+        }
+        if (state.navActive) return;
         if (map.queryRenderedFeatures(e.point, { layers: ['route-alt-line'] }).length) return;
         document.getElementById('search-dropdown').classList.add('hidden');
         document.getElementById('layers-sheet').classList.add('hidden');
@@ -1560,9 +1571,14 @@
           gDirectionsService = new google.maps.DirectionsService();
           gmap.addListener('heading_changed', updateCompass);
           gmap.addListener('click', (e) => {
+            if (state.pickingManualLoc && e.latLng) {
+              applyManualLocation(e.latLng.lat(), e.latLng.lng());
+              return;
+            }
             if (state.navActive) return;
             document.getElementById('search-dropdown').classList.add('hidden');
             document.getElementById('layers-sheet').classList.add('hidden');
+            document.getElementById('gps-info-sheet').classList.add('hidden');
             if (e.placeId) {
               e.stop();
               openGooglePlaceById(e.placeId);
@@ -1915,6 +1931,13 @@
         if (state.engine !== 'libre' || !state.userPos) return;
         const coneSrc = map.getSource('gps-cone-src');
         if (!coneSrc) return;
+        if (state.navActive) {
+          if (lastConeHeading != null || force) {
+            coneSrc.setData({ type: 'FeatureCollection', features: [] });
+            lastConeHeading = null;
+          }
+          return;
+        }
         const hdg = getActiveHeadingDeg();
         if (hdg == null || !Number.isFinite(hdg)) {
           if (lastConeHeading != null || force) {
@@ -1928,8 +1951,10 @@
           const delta = Math.abs(((hdg - lastConeHeading + 540) % 360) - 180);
           if (delta < 1.5 && (now - lastConeRenderTs) < 250) return;
         }
+        const anchorLat = (state.roadSnap?.active && Number.isFinite(state.roadSnap.lat)) ? state.roadSnap.lat : state.userPos.lat;
+        const anchorLng = (state.roadSnap?.active && Number.isFinite(state.roadSnap.lng)) ? state.roadSnap.lng : state.userPos.lng;
         const coneRadius = Math.min(Math.max((state.gpsAccuracyM || 15) * 1.2, 16), 75);
-        coneSrc.setData(makeHeadingConeGeoJson(state.userPos.lat, state.userPos.lng, hdg, coneRadius));
+        coneSrc.setData(makeHeadingConeGeoJson(anchorLat, anchorLng, hdg, coneRadius));
         lastConeHeading = hdg;
         lastConeRenderTs = now;
       }
@@ -2085,6 +2110,7 @@
             best = { ...proj, cumM, segIdx: i };
           }
         }
+        if ((acc || 0) > 65) return { snapped: false, distM: best ? best.distM : Infinity, coarseBlocked: true };
         const maxSnapM = Math.max(25, Math.min(50, (acc || 15) * 1.5));
         if (!best) return { snapped: false, distM: Infinity };
         return {
@@ -2100,6 +2126,7 @@
 
       function snapToVectorRoad(lat, lng, travelHeading, speedMs, acc) {
         if (state.engine !== 'libre' || !map.isStyleLoaded()) return { snapped: false };
+        if ((acc || 0) > 65) return { snapped: false, coarseBlocked: true };
         if (speedMs < 2.0 && !state.roadSnapAlways) return { snapped: false };
         let feats = [];
         try {
@@ -2308,7 +2335,7 @@
               gpsRender.curLng = rLng;
               gpsRender.curBearing = rBrg;
               const dotSrc = map.getSource('gps-dot-src');
-              if (dotSrc) {
+              if (dotSrc && !state.navActive) {
                 dotSrc.setData({ type: 'Feature', geometry: { type: 'Point', coordinates: [rLng, rLat] }, properties: {} });
               }
               if (state.navActive && state.navRealGps && state.navPuckMarker) {
@@ -2387,7 +2414,7 @@
         if (iCoords && state.userPos) iCoords.textContent = `${state.userPos.lat.toFixed(6)}, ${state.userPos.lng.toFixed(6)}`;
         if (iTip && acc != null) {
           if (acc > 100) {
-            iTip.innerHTML = 'Isyarat kasar dikesan. Buka <strong>Tetapan Telefon → Privasi → Lokasi → Precise Location / Lokasi Tepat</strong> dan pastikan ia ON, kemudian tekan <strong>Tala Semula</strong>.';
+            iTip.innerHTML = 'Isyarat kasar (±' + acc + ' m). iPad Wi-Fi tiada cip GPS, atau <strong>Precise Location</strong> ditutup di Tetapan Safari. Anda boleh tanda lokasi tepat di peta.';
           } else if (acc > 25) {
             iTip.innerHTML = 'Isyarat sederhana (biasa di dalam bangunan / 4G). Titik boleh melencong hingga <strong>±' + acc + ' m</strong> — tekan <strong>Satelit 2D</strong> untuk bandingkan bumbung sebenar.';
           } else {
@@ -2399,48 +2426,113 @@
       function updateGpsMarker(lat, lng, accuracyM = state.gpsAccuracyM) {
         state.gpsAccuracyM = Number.isFinite(accuracyM) ? Math.round(accuracyM) : state.gpsAccuracyM;
         updateGpsInfoUI();
-        const ringColor = (state.gpsAccuracyM != null && state.gpsAccuracyM > 120)
-          ? '#ef4444'
-          : (state.gpsAccuracyM != null && state.gpsAccuracyM > 40)
-          ? '#f59e0b'
-          : '#007aff';
+        const acc = state.gpsAccuracyM != null ? state.gpsAccuracyM : 15;
+        // Subtle Apple Blue accuracy halo — never flood the map red on coarse Wi-Fi fixes
+        const ringColor = '#007aff';
+        const fillOpacity = acc <= 50 ? 0.14 : acc <= 150 ? 0.08 : acc <= 300 ? 0.04 : 0.0;
+        const strokeOpacity = acc <= 300 ? 0.55 : 0.35;
         if (state.engine === 'google' && gmap) {
+          if (state.navActive) {
+            if (state.gGpsMarker) state.gGpsMarker.setMap(null);
+            if (state.gGpsCircle && acc > 200) state.gGpsCircle.setMap(null);
+            return;
+          }
           if (!state.gGpsMarker) {
             state.gGpsMarker = new google.maps.Marker({
               position: { lat, lng }, map: gmap, zIndex: 99,
               icon: { path: google.maps.SymbolPath.CIRCLE, scale: 8, fillColor: '#007aff', fillOpacity: 1, strokeColor: '#ffffff', strokeWeight: 2.5 }
             });
-          } else state.gGpsMarker.setPosition({ lat, lng });
+          } else {
+            state.gGpsMarker.setMap(gmap);
+            state.gGpsMarker.setPosition({ lat, lng });
+          }
           if (state.gpsAccuracyM != null) {
             const radius = Math.max(state.gpsAccuracyM, 5);
             if (!state.gGpsCircle) {
               state.gGpsCircle = new google.maps.Circle({
                 map: gmap, center: { lat, lng }, radius,
-                fillColor: ringColor, fillOpacity: 0.16, strokeColor: ringColor, strokeOpacity: 0.65, strokeWeight: 2, clickable: false
+                fillColor: ringColor, fillOpacity, strokeColor: ringColor, strokeOpacity, strokeWeight: 1.5, clickable: false
               });
             } else {
+              state.gGpsCircle.setMap(gmap);
               state.gGpsCircle.setCenter({ lat, lng });
               state.gGpsCircle.setRadius(radius);
-              state.gGpsCircle.setOptions({ fillColor: ringColor, strokeColor: ringColor });
+              state.gGpsCircle.setOptions({ fillColor: ringColor, fillOpacity, strokeColor: ringColor, strokeOpacity });
             }
           }
         } else {
           const dotSrc = map.getSource('gps-dot-src');
+          const coneSrc = map.getSource('gps-cone-src');
+          const accSrc = map.getSource('gps-accuracy-src');
+          if (state.navActive) {
+            if (dotSrc) dotSrc.setData({ type: 'FeatureCollection', features: [] });
+            if (coneSrc) { coneSrc.setData({ type: 'FeatureCollection', features: [] }); lastConeHeading = null; }
+            if (accSrc && acc > 200) {
+              accSrc.setData({ type: 'FeatureCollection', features: [] });
+            } else if (accSrc && state.gpsAccuracyM != null) {
+              accSrc.setData(makeAccuracyCircleGeoJson(lat, lng, state.gpsAccuracyM));
+              try {
+                map.setPaintProperty('gps-accuracy-fill', 'fill-color', ringColor);
+                map.setPaintProperty('gps-accuracy-fill', 'fill-opacity', fillOpacity);
+                map.setPaintProperty('gps-accuracy-stroke', 'line-color', ringColor);
+                map.setPaintProperty('gps-accuracy-stroke', 'line-opacity', strokeOpacity);
+              } catch (_) {}
+            }
+            return;
+          }
           if (dotSrc) {
             lastDotCoords = [lng, lat];
             dotSrc.setData({ type: 'Feature', geometry: { type: 'Point', coordinates: [lng, lat] }, properties: {} });
           }
-          const accSrc = map.getSource('gps-accuracy-src');
           if (accSrc && state.gpsAccuracyM != null) {
             accSrc.setData(makeAccuracyCircleGeoJson(lat, lng, state.gpsAccuracyM));
             try {
               map.setPaintProperty('gps-accuracy-fill', 'fill-color', ringColor);
+              map.setPaintProperty('gps-accuracy-fill', 'fill-opacity', fillOpacity);
               map.setPaintProperty('gps-accuracy-stroke', 'line-color', ringColor);
+              map.setPaintProperty('gps-accuracy-stroke', 'line-opacity', strokeOpacity);
             } catch (_) {}
           }
           updateHeadingCone(true);
           ensureGpsPulseLoop();
         }
+      }
+
+      function applyManualLocation(lat, lng) {
+        if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
+        const now = Date.now();
+        state.pickingManualLoc = false;
+        gpsKalman = {
+          lat, lng,
+          vLat: 0, vLng: 0,
+          varianceM2: 25,
+          ts: now,
+          rawLat: lat, rawLng: lng, rawAcc: 5,
+          derivedSpeedMs: 0,
+          derivedHeadingDeg: null,
+          pendingOutlier: null
+        };
+        state.gpsProvider = 'Lokasi Manual (Peta)';
+        state.userPos = { lat, lng, heading: null, speed: 0 };
+        state.speedMs = 0;
+        state.gpsAccuracyM = 5;
+        state.gpsRawAccuracyM = 5;
+        state.roadSnap = { active: false, distM: null, source: null, roadClass: null, lat: null, lng: null, bearing: null };
+        lastKnownPos = { lat, lng, acc: 5, ts: now };
+        localStorage.setItem('jalanje_last_pos', JSON.stringify(lastKnownPos));
+        updateGpsMarker(lat, lng, 5);
+        setGpsRenderTarget(lat, lng, null, 0, false, true);
+        updateSpeedPill();
+        resolveGpsWaiters(state.userPos);
+        if (!state.origin) {
+          const origInp = document.getElementById('dir-origin-input');
+          if (origInp) origInp.placeholder = 'Lokasi Saya (GPS · ±5m)';
+        }
+        const dirSheet = document.getElementById('directions-sheet');
+        if (!state.origin && !state.navActive && !state.routeFetching && state.destStops.length > 0 && dirSheet && !dirSheet.classList.contains('hidden')) {
+          openDirections();
+        }
+        showToast('Lokasi manual ditetapkan (±5 m)');
       }
 
       // Unified GPS reading processor (native Android Fused/GNSS + iOS/Web watchPosition)
@@ -2621,13 +2713,16 @@
             updateNavHud();
           } else {
             state.roadSnap = { active: false, distM: rSnap.distM, source: null, roadClass: null, lat: null, lng: null, bearing: null };
-            if (rSnap.distM > 45) {
+            if (rSnap.distM > 45 && filteredAcc <= 65) {
               state.offRouteCount = (state.offRouteCount || 0) + 1;
               if (state.offRouteCount >= 2 && (now - state.lastRerouteTs) > 8000 && !state.routeFetching && state.destStops.length) {
                 triggerLiveReroute(useLat, useLng);
               }
             } else {
               state.offRouteCount = 0;
+            }
+            if (!Number.isFinite(dispBearing)) {
+              dispBearing = getPointAtDist(state.navDistM).bearing ?? 0;
             }
           }
         } else if (effSpeed >= 2.0 || state.roadSnapAlways) {
@@ -2638,14 +2733,14 @@
             dispBearing = vSnap.bearing;
             roadMatched = true;
             state.roadSnap = { active: true, distM: vSnap.distM, source: 'vector', roadClass: vSnap.roadClass, lat: vSnap.lat, lng: vSnap.lng, bearing: vSnap.bearing };
-          } else if (osrmSnapState.lat != null && (now - osrmSnapState.ts) < 5000 && haversineKm(useLat, useLng, osrmSnapState.lat, osrmSnapState.lng) * 1000 <= 30) {
+          } else if (filteredAcc <= 65 && osrmSnapState.lat != null && (now - osrmSnapState.ts) < 5000 && haversineKm(useLat, useLng, osrmSnapState.lat, osrmSnapState.lng) * 1000 <= 30) {
             dispLat = osrmSnapState.lat;
             dispLng = osrmSnapState.lng;
             roadMatched = true;
             state.roadSnap = { active: true, distM: osrmSnapState.distM, source: 'osrm', roadClass: 'road', lat: dispLat, lng: dispLng, bearing: effHeading };
           } else {
             state.roadSnap = { active: false, distM: null, source: null, roadClass: null, lat: null, lng: null, bearing: null };
-            if (effSpeed >= 2.5 || state.roadSnapAlways) requestOsrmRoadSnap(useLat, useLng, filteredAcc);
+            if (filteredAcc <= 65 && (effSpeed >= 2.5 || state.roadSnapAlways)) requestOsrmRoadSnap(useLat, useLng, filteredAcc);
           }
         } else {
           state.roadSnap = { active: false, distM: null, source: null, roadClass: null, lat: null, lng: null, bearing: null };
@@ -2666,7 +2761,7 @@
           }
         }
 
-        // Active real-GPS navigation puck + speed-adaptive driving camera
+        // Active real-GPS navigation puck + speed-adaptive lower-third driving camera
         if (state.navActive && state.navRealGps) {
           if (state.engine === 'google' && gmap && state.gNavPuck) {
             state.gNavPuck.setPosition({ lat: dispLat, lng: dispLng });
@@ -2685,6 +2780,7 @@
               bearing: Number.isFinite(dispBearing) ? dispBearing : map.getBearing(),
               pitch: 58,
               zoom: navZoom,
+              padding: { top: 190, bottom: 140, left: 0, right: 0 },
               duration: 420
             });
           }
@@ -3344,6 +3440,13 @@
           });
           gmap.setZoom(17); gmap.panTo({ lat: startPt.lat, lng: startPt.lng });
         } else {
+          const dotSrc = map.getSource('gps-dot-src');
+          const coneSrc = map.getSource('gps-cone-src');
+          const accSrc = map.getSource('gps-accuracy-src');
+          if (dotSrc) dotSrc.setData({ type: 'FeatureCollection', features: [] });
+          if (coneSrc) { coneSrc.setData({ type: 'FeatureCollection', features: [] }); lastConeHeading = null; }
+          if (accSrc && (state.gpsAccuracyM || 0) > 200) accSrc.setData({ type: 'FeatureCollection', features: [] });
+
           if (state.navPuckMarker) state.navPuckMarker.remove();
           const el = document.createElement('div'); el.className = 'nav-puck';
           el.innerHTML = `<div class="nav-puck-circle"><svg class="w-5 h-5 text-[#007aff]" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2L4.5 20.29l.71.71L12 18l6.79 3 .71-.71z"/></svg></div>`;
@@ -3351,7 +3454,15 @@
             .setLngLat([startPt.lng, startPt.lat])
             .setRotation(startPt.bearing || 0)
             .addTo(map);
-          map.easeTo({ center: [startPt.lng, startPt.lat], zoom: 16.6, pitch: 58, bearing: startPt.bearing, duration: 900 });
+          setGpsRenderTarget(startPt.lat, startPt.lng, startPt.bearing || 0, state.speedMs || 0, true, true);
+          map.easeTo({
+            center: [startPt.lng, startPt.lat],
+            zoom: 16.6,
+            pitch: 58,
+            bearing: startPt.bearing,
+            padding: { top: 190, bottom: 140, left: 0, right: 0 },
+            duration: 900
+          });
         }
 
         autoNavMovingCount = 0;
@@ -3393,6 +3504,13 @@
         document.getElementById('tab-dock').classList.remove('hidden');
         document.getElementById('map-controls').style.top = 'calc(126px + env(safe-area-inset-top))';
         updateSpeedPill();
+        if (state.engine === 'libre') {
+          map.easeTo({ padding: { top: 0, bottom: 0, left: 0, right: 0 }, duration: 300 });
+        }
+        if (state.userPos) {
+          updateGpsMarker(state.userPos.lat, state.userPos.lng, state.gpsAccuracyM);
+          setGpsRenderTarget(state.userPos.lat, state.userPos.lng, state.userPos.heading, state.speedMs || 0, false, true);
+        }
         fitActiveRoute();
       }
 
@@ -3430,7 +3548,7 @@
             showToast(`Misteri didedahkan: ${realName}`);
             speakMalay(`Tahniah! Kejutan Jalanje — destinasi misteri kita ialah ${realName}. Memang padu!`, 'win');
           } else {
-            speakMalay(translateManeuverToMalay(st), st.type === 'arrive' ? 'win' : 'nav');
+            speakMalay(translateManeuverToMalay({ ...st, distance: Math.round(distToNext) }), st.type === 'arrive' ? 'win' : 'nav');
           }
         }
       }
@@ -3455,7 +3573,15 @@
             if (state.navPuckMarker && typeof state.navPuckMarker.setRotation === 'function') {
               state.navPuckMarker.setRotation(pt.bearing);
             }
-            map.easeTo({ center: [pt.lng, pt.lat], bearing: pt.bearing, pitch: state.is3D ? 60 : 54, zoom: 16.6, duration: 180, easing: t => t });
+            map.easeTo({
+              center: [pt.lng, pt.lat],
+              bearing: pt.bearing,
+              pitch: state.is3D ? 60 : 54,
+              zoom: 16.6,
+              padding: { top: 190, bottom: 140, left: 0, right: 0 },
+              duration: 180,
+              easing: t => t
+            });
           }
           updateNavHud();
         }
@@ -3478,12 +3604,48 @@
           spdBtn?.classList.add('hidden');
           if (!gpsSession.active || state.gpsRefineWatchId == null) locateUser(false);
           if (state.userPos) {
-            const snap = snapToActiveRoute(state.userPos.lat, state.userPos.lng, state.userPos.heading, state.speedMs || 0, state.gpsAccuracyM || 15);
+            const acc = state.gpsAccuracyM || 15;
+            const snap = snapToActiveRoute(state.userPos.lat, state.userPos.lng, state.userPos.heading, state.speedMs || 0, acc);
             if (snap.snapped) {
               state.navDistM = snap.cumM;
               state.roadSnap = { active: true, distM: snap.distM, source: 'route', roadClass: 'route', lat: snap.lat, lng: snap.lng, bearing: snap.bearing };
+              setGpsRenderTarget(snap.lat, snap.lng, snap.bearing, state.speedMs || 0, true, true);
+              if (state.engine === 'libre') {
+                state.navPuckMarker?.setLngLat([snap.lng, snap.lat]);
+                if (state.navPuckMarker && typeof state.navPuckMarker.setRotation === 'function') {
+                  state.navPuckMarker.setRotation(snap.bearing);
+                }
+                map.easeTo({
+                  center: [snap.lng, snap.lat],
+                  bearing: snap.bearing,
+                  pitch: 58,
+                  padding: { top: 190, bottom: 140, left: 0, right: 0 },
+                  duration: 450
+                });
+              }
               updateNavHud();
+            } else {
+              state.roadSnap = { active: false, distM: snap.distM, source: null, roadClass: null, lat: null, lng: null, bearing: null };
+              const fallbackBrg = Number.isFinite(state.userPos.heading) ? state.userPos.heading : (getPointAtDist(state.navDistM).bearing ?? 0);
+              setGpsRenderTarget(state.userPos.lat, state.userPos.lng, fallbackBrg, state.speedMs || 0, false, true);
+              if (state.engine === 'libre') {
+                state.navPuckMarker?.setLngLat([state.userPos.lng, state.userPos.lat]);
+                if (state.navPuckMarker && typeof state.navPuckMarker.setRotation === 'function') {
+                  state.navPuckMarker.setRotation(fallbackBrg);
+                }
+                map.easeTo({
+                  center: [state.userPos.lng, state.userPos.lat],
+                  bearing: fallbackBrg,
+                  pitch: 58,
+                  padding: { top: 190, bottom: 140, left: 0, right: 0 },
+                  duration: 450
+                });
+              }
+              if (acc > 100) {
+                showToast(`GPS kasar (±${acc}m) — semak Precise Location atau guna Simulasi`);
+              }
             }
+            updateGpsMarker(state.roadSnap?.active ? state.roadSnap.lat : state.userPos.lat, state.roadSnap?.active ? state.roadSnap.lng : state.userPos.lng, acc);
           }
         } else {
           btn.textContent = 'Simulasi';
@@ -4035,7 +4197,7 @@
           }
         } else if (state.followMode === 'follow') {
           setFollowMode('heading');
-          const hdg = getActiveHeading();
+          const hdg = getActiveHeadingDeg();
           if (state.userPos) {
             if (state.engine === 'google' && gmap) {
               gmap.panTo({ lat: state.userPos.lat, lng: state.userPos.lng });
@@ -4102,6 +4264,11 @@
       document.getElementById('btn-gps-recal').onclick = () => {
         document.getElementById('gps-info-sheet').classList.add('hidden');
         locateUser(true);
+      };
+      document.getElementById('btn-gps-manual-pin').onclick = () => {
+        document.getElementById('gps-info-sheet').classList.add('hidden');
+        state.pickingManualLoc = true;
+        showToast('Ketik lokasi sebenar anda pada peta');
       };
       document.getElementById('btn-gps-sat-check').onclick = () => {
         document.getElementById('gps-info-sheet').classList.add('hidden');
@@ -4444,9 +4611,9 @@
         let reloadedForSw = false;
         navigator.serviceWorker.addEventListener('controllerchange', () => {
           if (!hadController || reloadedForSw) return;
-          if (sessionStorage.getItem('jalanje_sw_reloaded') === 'v10') return;
+          if (sessionStorage.getItem('jalanje_sw_reloaded') === 'v11') return;
           reloadedForSw = true;
-          sessionStorage.setItem('jalanje_sw_reloaded', 'v10');
+          sessionStorage.setItem('jalanje_sw_reloaded', 'v11');
           location.reload();
         });
         navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).then((reg) => {
